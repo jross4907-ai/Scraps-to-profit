@@ -46,7 +46,6 @@
     .safe-bottom {
       padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
     }
-    /* Hide scrollbars cleanly on horizontal chip bars */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -188,6 +187,13 @@
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
           </svg>
+        ),
+        external: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            <polyline points="15 3 21 3 21 9" />
+            <line x1="10" y1="14" x2="21" y2="3" />
+          </svg>
         )
       };
       return icons[name] || null;
@@ -199,7 +205,6 @@
     const API_STORAGE_KEY = 'jrg_scrap_gemini_key';
 
     function getSavedApiKey() {
-      // 1. Check URL query parameter (?key=AIza...) and clean URL
       try {
         const params = new URLSearchParams(window.location.search);
         const urlKey = params.get('key');
@@ -210,13 +215,11 @@
         }
       } catch (e) {}
 
-      // 2. Check localStorage
       try {
         const lsKey = localStorage.getItem(API_STORAGE_KEY);
         if (lsKey && lsKey.trim()) return lsKey.trim();
       } catch (e) {}
 
-      // 3. Check 1-year cookie fallback (survives iOS PWA storage isolation)
       try {
         const match = document.cookie.match(new RegExp('(^| )' + API_STORAGE_KEY + '=([^;]+)'));
         if (match && match[2]) return decodeURIComponent(match[2]).trim();
@@ -330,7 +333,6 @@
       }
     }
 
-    // Smart local generator if user tests app before entering a Gemini API key
     function buildOfflineSmartIdeas(inventory) {
       const primary = inventory[0] || { species: 'Pine', width: 5.5, length: 24, thickness: 0.75, qty: 2 };
       const pLen = Math.min(Number(primary.length) || 18, 24);
@@ -410,7 +412,7 @@
       const boardLength = Math.max(4, Number(cutLayout?.stockLength) || 24);
       const boardWidth = Math.max(1.5, Number(cutLayout?.stockWidth) || 5.5);
       const parts = Array.isArray(cutLayout?.parts) ? cutLayout.parts : [];
-      const kerf = 0.125; // 1/8" FLEX 10-inch table saw kerf
+      const kerf = 0.125;
 
       const packedParts = useMemo(() => {
         let cursorX = 0;
@@ -599,7 +601,7 @@
       const [scanError, setScanError] = useState('');
       const fileInputRef = useRef(null);
 
-      // Hands-Free Workbench Vision & Voice Assistant State (iOS Safari Compatible)
+      // Hands-Free Workbench Vision & Voice Assistant State
       const [workbenchOpen, setWorkbenchOpen] = useState(false);
       const [cameraActive, setCameraActive] = useState(false);
       const [isListening, setIsListening] = useState(false);
@@ -612,6 +614,7 @@
       const canvasRef = useRef(null);
       const streamRef = useRef(null);
       const benchNativeCamInputRef = useRef(null);
+      const benchTextInputRef = useRef(null);
 
       // Iframe / Google Sites Sandbox Detection & Direct GitHub Pages URL Resolver
       const isEmbeddedIframe = useMemo(() => {
@@ -622,39 +625,32 @@
         }
       }, []);
 
-      const [directGithubUrl, setDirectGithubUrl] = useState(() => {
+      const [directAppUrl, setDirectAppUrl] = useState(() => {
         try {
-          const saved = localStorage.getItem('jrg_direct_github_url');
+          const saved = localStorage.getItem('jrg_direct_app_url');
           if (saved && saved.startsWith('http')) return saved;
         } catch (e) {}
-        try {
-          if (window.location.href && window.location.href.includes('github.io')) {
-            return window.location.href.split('?')[0].split('#')[0];
-          }
-          if (document.referrer && document.referrer.includes('github.io')) {
-            return document.referrer.split('?')[0].split('#')[0];
-          }
-        } catch (e) {}
-        return window.location.href && window.location.href.startsWith('http')
-          ? window.location.href.split('?')[0].split('#')[0]
-          : 'https://jasonross-eng.github.io/scrap-studio/';
+        const loc = window.location.href.split('?')[0];
+        if (loc.includes('github.io')) return loc;
+        return 'https://jasonross-eng.github.io/';
       });
-
       const [editingDirectUrl, setEditingDirectUrl] = useState(false);
 
-      const handleDirectUrlChange = (val) => {
-        setDirectGithubUrl(val);
+      const openDirectSafariLink = () => {
+        let base = (directAppUrl || '').trim();
+        if (!base) base = 'https://jasonross-eng.github.io/';
+        if (!base.startsWith('http')) base = 'https://' + base;
         try {
-          localStorage.setItem('jrg_direct_github_url', val);
+          localStorage.setItem('jrg_direct_app_url', base);
         } catch (e) {}
-      };
 
-      const fullScreenSafariHref = useMemo(() => {
-        const base = (directGithubUrl || '').trim() || window.location.href.split('?')[0];
-        if (!apiKey) return base;
-        const sep = base.includes('?') ? '&' : '?';
-        return `${base}${sep}key=${encodeURIComponent(apiKey)}`;
-      }, [directGithubUrl, apiKey]);
+        let finalUrl = base;
+        if (apiKey && apiKey.trim().length > 10) {
+          const sep = base.includes('?') ? '&' : '?';
+          finalUrl = `${base}${sep}key=${encodeURIComponent(apiKey.trim())}`;
+        }
+        window.open(finalUrl, '_blank', 'noopener,noreferrer');
+      };
 
       // Project Ideation State
       const [focusMode, setFocusMode] = useState('all');
@@ -663,47 +659,48 @@
       const [projects, setProjects] = useState([]);
       const [genError, setGenError] = useState('');
 
-      // FB Marketplace Modal State
+      // Marketplace Listing Modal State
       const [listingProject, setListingProject] = useState(null);
       const [listingText, setListingText] = useState('');
       const [isDraftingListing, setIsDraftingListing] = useState(false);
       const [copiedListing, setCopiedListing] = useState(false);
 
-      // Toast Notification
+      // Toast Banner
       const [toast, setToast] = useState('');
       const notify = (msg) => {
         setToast(msg);
-        setTimeout(() => setToast(''), 3000);
+        setTimeout(() => setToast(''), 2800);
       };
 
       // -----------------------------------------------------------------------
-      // API KEY SAVE & VERIFY
+      // API KEY MANAGEMENT
       // -----------------------------------------------------------------------
-      const handleSaveApiKey = (e) => {
-        e.preventDefault();
-        saveApiKeyEverywhere(keyInput);
-        setApiKey(keyInput.trim());
-        setKeyTestStatus('');
-        notify(keyInput.trim() ? 'Gemini API Key saved to iPhone!' : 'API Key cleared');
-        if (keyInput.trim()) setShowSettings(false);
+      const handleSaveKey = () => {
+        const clean = keyInput.trim();
+        setApiKey(clean);
+        saveApiKeyEverywhere(clean);
+        setKeyTestStatus(clean ? 'Key saved locally on this device.' : 'Key cleared.');
+        if (clean) {
+          setTimeout(() => setShowSettings(false), 700);
+        }
       };
 
-      const handleTestApiKey = async () => {
-        const keyToTest = keyInput.trim();
-        if (!keyToTest) {
-          setKeyTestStatus('Enter a Gemini API key first.');
+      const handleTestKey = async () => {
+        const clean = keyInput.trim();
+        if (!clean) {
+          setKeyTestStatus('Paste a Gemini API key first.');
           return;
         }
         setTestingKey(true);
-        setKeyTestStatus('');
+        setKeyTestStatus('Testing connection...');
         try {
-          const reply = await callGemini({
-            apiKey: keyToTest,
-            parts: [{ text: 'Reply with exactly: Ready for JRG Custom Builds!' }]
+          await callGemini({
+            apiKey: clean,
+            parts: [{ text: 'Reply with OK' }]
           });
-          saveApiKeyEverywhere(keyToTest);
-          setApiKey(keyToTest);
-          setKeyTestStatus(`Connected: ${reply.trim()}`);
+          setApiKey(clean);
+          saveApiKeyEverywhere(clean);
+          setKeyTestStatus('Connected & saved! Ready for AI scans.');
         } catch (err) {
           setKeyTestStatus(`Error: ${err.message}`);
         } finally {
@@ -712,7 +709,7 @@
       };
 
       // -----------------------------------------------------------------------
-      // SCRAP INVENTORY CRUD & STATS
+      // SCRAP INVENTORY STATS & CRUD
       // -----------------------------------------------------------------------
       const stats = useMemo(() => {
         let pieces = 0;
@@ -730,11 +727,11 @@
         return { pieces, sqIn: Math.round(sqIn), bf: bf.toFixed(2) };
       }, [inventory]);
 
-      const handleAddScrap = (e) => {
+      const addScrapPiece = (e) => {
         e.preventDefault();
         if (width <= 0 || length <= 0 || qty <= 0) return;
         const item = {
-          id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          id: `sp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           species,
           qty: Number(qty),
           thickness: Number(thickness),
@@ -745,7 +742,7 @@
         notify(`Added ${qty}× ${species} (${width}"×${length}")`);
       };
 
-      const updateQty = (id, delta) => {
+      const adjustQty = (id, delta) => {
         setInventory((prev) =>
           prev
             .map((it) => (it.id === id ? { ...it, qty: Math.max(0, it.qty + delta) } : it))
@@ -757,20 +754,47 @@
         const p = SAMPLE_PRESETS[key];
         if (!p) return;
         setInventory(
-          p.items.map((it, i) => ({ ...it, id: `pre_${Date.now()}_${i}` }))
+          p.items.map((it, idx) => ({
+            ...it,
+            id: `preset_${Date.now()}_${idx}`
+          }))
         );
         notify(`Loaded ${p.name}`);
       };
 
       // -----------------------------------------------------------------------
-      // AI PHOTO SCANNER (IPHONE REAR CAMERA / PHOTO LIBRARY)
+      // PHOTO SCANNER (GEMINI VISION + CLIENT-SIDE IMAGE RESIZE FOR IPHONE)
       // -----------------------------------------------------------------------
-      const handlePhotoUpload = (e) => {
+      const compressImageFile = (file, maxDim = 1024) =>
+        new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onload = () => {
+              const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+              const c = document.createElement('canvas');
+              c.width = Math.round(img.width * scale);
+              c.height = Math.round(img.height * scale);
+              const ctx = c.getContext('2d');
+              ctx.drawImage(img, 0, 0, c.width, c.height);
+              const dataUrl = c.toDataURL('image/jpeg', 0.8);
+              resolve(dataUrl.split(',')[1]);
+            };
+            img.onerror = reject;
+            img.src = ev.target.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+
+      const handlePhotoScan = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        e.target.value = '';
+
         if (!apiKey) {
           setShowSettings(true);
-          setScanError('Please enter and save your Gemini API key above to use the AI Photo Scanner.');
+          setScanError('Add your Gemini API key above to use AI Photo Scan.');
           return;
         }
 
@@ -778,21 +802,23 @@
         setScannedCandidates([]);
         setIsScanningPhoto(true);
 
-        const reader = new FileReader();
-        reader.onload = async () => {
-          try {
-            const base64Data = reader.result.split(',')[1];
-            const mimeType = file.type || 'image/jpeg';
-
-            const prompt = `Analyze this workshop photo of scrap lumber offcuts. Identify every visible wood piece or stack.
+        try {
+          const base64 = await compressImageFile(file, 1024);
+          const prompt = `Analyze this workshop photo of scrap lumber offcuts. Identify every visible wood piece or stack.
 Estimate:
-1. Wood species (closest from: Pine, Cedar, African Padauk, Baltic Birch, Oak, Walnut, Maple, Plywood / MDF).
-2. Quantity of pieces.
-3. Thickness in inches (e.g. 0.25, 0.5, 0.75, 1.5, 3.5).
-4. Width in inches (estimate realistically based on standard dimensional lumber like 1.5", 2.5", 3.5", 5.5").
-5. Length in inches.`;
+- species (choose closest: Pine, Cedar, African Padauk, Baltic Birch, Oak, Walnut, Maple, Plywood / MDF)
+- qty (integer)
+- thickness (inches: e.g., 0.25, 0.5, 0.75, 1.5, 3.5)
+- width (inches)
+- length (inches)`;
 
-            const schema = {
+          const rawJson = await callGemini({
+            apiKey,
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType: 'image/jpeg', data: base64 } }
+            ],
+            responseSchema: {
               type: 'ARRAY',
               items: {
                 type: 'OBJECT',
@@ -805,34 +831,21 @@ Estimate:
                 },
                 required: ['species', 'qty', 'thickness', 'width', 'length']
               }
-            };
-
-            const jsonStr = await callGemini({
-              apiKey,
-              parts: [
-                { text: prompt },
-                { inlineData: { mimeType, data: base64Data } }
-              ],
-              responseSchema: schema
-            });
-
-            const detected = JSON.parse(jsonStr);
-            if (!Array.isArray(detected) || detected.length === 0) {
-              throw new Error('No lumber offcuts detected in photo.');
             }
-            setScannedCandidates(detected);
-          } catch (err) {
-            setScanError(err.message || 'Could not scan photo.');
-          } finally {
-            setIsScanningPhoto(false);
-            e.target.value = '';
-          }
-        };
-        reader.readAsDataURL(file);
+          });
+
+          const parsed = JSON.parse(rawJson);
+          setScannedCandidates(parsed);
+        } catch (err) {
+          setScanError(err.message || 'Photo scan failed.');
+        } finally {
+          setIsScanningPhoto(false);
+        }
       };
 
-      const importScannedCandidates = () => {
-        const formatted = scannedCandidates.map((c, idx) => ({
+      const importScanned = () => {
+        if (!scannedCandidates.length) return;
+        const additions = scannedCandidates.map((c, idx) => ({
           id: `scan_${Date.now()}_${idx}`,
           species: WOOD_SPECIES.includes(c.species) ? c.species : 'Pine',
           qty: Math.max(1, Number(c.qty) || 1),
@@ -840,13 +853,13 @@ Estimate:
           width: Number(c.width) || 3.5,
           length: Number(c.length) || 12
         }));
-        setInventory((prev) => [...formatted, ...prev]);
+        setInventory((prev) => [...additions, ...prev]);
         setScannedCandidates([]);
-        notify(`Imported ${formatted.length} scrap groups!`);
+        notify(`Imported ${additions.length} scrap groups!`);
       };
 
       // -----------------------------------------------------------------------
-      // HANDS-FREE WORKBENCH VISION & VOICE ASSISTANT (iOS SAFARI OPTIMIZED)
+      // HANDS-FREE WORKBENCH VISION & VOICE ASSISTANT (IOS SAFARI COMPATIBLE)
       // -----------------------------------------------------------------------
       const startWorkbenchCamera = async () => {
         setCameraErrorMsg('');
@@ -861,25 +874,33 @@ Estimate:
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           setCameraErrorMsg(
-            'Camera API unavailable (requires HTTPS in Safari). Use "Open Full Screen in Safari" or Native Camera Snap below.'
+            'Live camera stream is unavailable in this web view. Open this link in full Safari or use Native Camera Snap below.'
           );
           return;
         }
 
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 } },
             audio: false
           });
           streamRef.current = stream;
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
+            await videoRef.current.play();
           }
           setCameraActive(true);
         } catch (err) {
-          const errDetail = err && err.name ? `${err.name}: ${err.message}` : 'Camera permission denied or restricted by iOS.';
-          setCameraErrorMsg(errDetail);
-          notify('Live camera blocked — use Full Screen Safari or Native Snap.');
+          const name = err?.name || '';
+          if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+            setCameraErrorMsg(
+              'iOS Safari Camera Permission Denied: Tap the Page Settings icon (AA / lines) in Safari\'s address bar → Website Settings → set Camera to "Allow", or use Native Camera Snap below.'
+            );
+          } else {
+            setCameraErrorMsg(
+              `Camera error (${name || err?.message || 'Blocked'}). Use Native Camera Snap below as an instant fallback.`
+            );
+          }
         }
       };
 
@@ -891,81 +912,77 @@ Estimate:
         setCameraActive(false);
       };
 
-      useEffect(() => {
-        if (!workbenchOpen) {
-          stopWorkbenchCamera();
-          setCameraErrorMsg('');
-        }
-      }, [workbenchOpen]);
-
-      const speakText = (text) => {
-        if ('speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(text);
-          utter.rate = 1.05;
-          window.speechSynthesis.speak(utter);
-        }
-      };
-
-      const handleBenchNativePhotoSnap = (e) => {
+      const handleBenchNativePhotoSnap = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = reader.result;
-          setBenchSnapshotPreview(dataUrl);
-          setCameraErrorMsg('');
-          askWorkbenchAssistant(
-            'Identify the wood species and sizes in this workbench photo and suggest profitable JRG Custom Builds projects.',
-            dataUrl
-          );
-        };
-        reader.readAsDataURL(file);
         e.target.value = '';
+        try {
+          const base64 = await compressImageFile(file, 900);
+          setBenchSnapshotPreview(base64);
+          setCameraErrorMsg('');
+          notify('Workbench photo captured! Tap Analyze Bench.');
+        } catch (err) {
+          setCameraErrorMsg('Could not read snapped photo.');
+        }
       };
 
-      const askWorkbenchAssistant = async (spokenOrTypedQuestion, overrideImageDataUrl = null) => {
-        const question = (spokenOrTypedQuestion || benchPrompt || 'What scraps do you see on my bench and what profitable builds can I make with them?').trim();
+      const captureVideoFrameBase64 = () => {
+        if (benchSnapshotPreview) return benchSnapshotPreview;
+        if (!cameraActive || !videoRef.current || !canvasRef.current) return null;
+        const v = videoRef.current;
+        if (!v.videoWidth) return null;
+        const c = canvasRef.current;
+        c.width = 480;
+        c.height = Math.round((v.videoHeight / v.videoWidth) * 480);
+        const ctx = c.getContext('2d');
+        ctx.drawImage(v, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', 0.75).split(',')[1];
+      };
+
+      const speakText = (text) => {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.rate = 1.02;
+        window.speechSynthesis.speak(utter);
+      };
+
+      const askWorkbenchAssistant = async (overridePrompt) => {
+        const question = (overridePrompt || benchPrompt).trim() || 'Look at my scrap wood and tell me 2 profitable things I can build and sell right now.';
         if (!apiKey) {
           setShowSettings(true);
-          notify('Add your Gemini API key first.');
+          setWorkbenchOpen(false);
+          notify('Enter your Gemini API key first');
           return;
         }
 
-        setBenchPrompt('');
         setIsAnalyzingBench(true);
-        setBenchChat((prev) => [...prev.slice(-6), { role: 'user', text: question }]);
+        setBenchPrompt('');
+        setBenchChat((prev) => [...prev.slice(-4), { role: 'user', text: question }]);
 
         try {
+          const frameB64 = captureVideoFrameBase64();
+          const invSummary = inventory
+            .map((i) => `${i.qty}× ${i.species} (${i.thickness}"×${i.width}"×${i.length}")`)
+            .join(', ');
+
           const parts = [
             {
-              text: `You are the JRG Custom Builds Master Shop Assistant in Pickerington, Ohio. The user has a FLEX 10" table saw, 12" miter saw, FLEX trim router, and Mecpow X5 Pro 33W diode laser. Answer concisely in 2-3 punchy spoken sentences with specific project ideas, dimensions, and sale prices for what you see or what they asked: "${question}"`
+              text: `You are the JRG Custom Builds Shop Assistant. Current logged scrap bin: [${invSummary || 'empty'}].
+User asks: "${question}".
+${frameB64 ? 'Inspect the attached camera frame of their workbench/scrap pile.' : ''}
+Give a concise, punchy 3-sentence response suggesting specific profitable builds (flags, coin displays, tiered trays, cedar lanterns, or 33W laser projects) and estimated prices.`
             }
           ];
-
-          // Attach native camera snapshot if provided
-          if (overrideImageDataUrl) {
-            const snapB64 = overrideImageDataUrl.split(',')[1];
-            parts.push({ inlineData: { mimeType: 'image/jpeg', data: snapB64 } });
-          } else if (benchSnapshotPreview) {
-            const snapB64 = benchSnapshotPreview.split(',')[1];
-            parts.push({ inlineData: { mimeType: 'image/jpeg', data: snapB64 } });
-          } else if (cameraActive && videoRef.current && canvasRef.current && videoRef.current.videoWidth > 0) {
-            // Capture live video frame if rear camera is running
-            const v = videoRef.current;
-            const c = canvasRef.current;
-            c.width = 640;
-            c.height = Math.round((v.videoHeight / v.videoWidth) * 640);
-            c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-            const frameB64 = c.toDataURL('image/jpeg', 0.75).split(',')[1];
+          if (frameB64) {
             parts.push({ inlineData: { mimeType: 'image/jpeg', data: frameB64 } });
           }
 
           const reply = await callGemini({ apiKey, parts });
-          setBenchChat((prev) => [...prev.slice(-6), { role: 'ai', text: reply }]);
+          setBenchChat((prev) => [...prev.slice(-4), { role: 'ai', text: reply }]);
           speakText(reply);
         } catch (err) {
-          setBenchChat((prev) => [...prev.slice(-6), { role: 'ai', text: `Error: ${err.message}` }]);
+          setBenchChat((prev) => [...prev.slice(-4), { role: 'ai', text: `Error: ${err.message}` }]);
         } finally {
           setIsAnalyzingBench(false);
         }
@@ -974,7 +991,11 @@ Estimate:
       const toggleVoiceDictation = () => {
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRec) {
-          notify('Voice recognition not supported in this browser—type below.');
+          notify('Voice dictation unavailable here — type your question below!');
+          return;
+        }
+        if (isListening) {
+          setIsListening(false);
           return;
         }
         const rec = new SpeechRec();
@@ -994,6 +1015,13 @@ Estimate:
         rec.start();
       };
 
+      const focusIosKeyboardDictation = () => {
+        if (benchTextInputRef.current) {
+          benchTextInputRef.current.focus();
+          notify('Tap the mic icon on your iPhone keyboard to dictate!');
+        }
+      };
+
       // -----------------------------------------------------------------------
       // PROJECT & PROFIT GENERATOR (GEMINI + OFFLINE FALLBACK)
       // -----------------------------------------------------------------------
@@ -1007,133 +1035,148 @@ Estimate:
         setGenError('');
         setActiveTab('ideas');
 
-        // If no API key yet, provide immediate offline smart recommendations
         if (!apiKey) {
           setTimeout(() => {
             setProjects(buildOfflineSmartIdeas(inventory));
             setIsGenerating(false);
-            notify('Generated offline starter plans (add API key for full AI custom plans)');
+            notify('Generated offline starter plans (Add API key for full AI custom plans)');
           }, 450);
           return;
         }
 
-        const invText = inventory
-          .map((it) => `- ${it.qty} pcs ${it.species}: ${it.thickness}" thick × ${it.width}" wide × ${it.length}" long`)
+        const inventorySummary = inventory
+          .map(
+            (it) =>
+              `- ${it.qty} pcs ${it.species}: ${it.thickness}" thick × ${it.width}" wide × ${it.length}" long`
+          )
           .join('\n');
 
-        const focusMap = {
-          all: 'Balanced variety of proven high-margin sellers.',
-          'zero-waste': 'Maximize usage of listed offcuts with under 10% waste.',
-          'quick-batch': 'Fast batchable builds under 45-60 mins each.',
-          'laser-hybrid': 'Must utilize the Mecpow X5 Pro 33W diode laser engraver for personalization, stars, inlays, or alignment jigs.',
-          seasonal: 'High-demand giftable & seasonal decor (interlocking pumpkins, patriotic flags, tiered trays).'
-        };
+        const focusInstruction = {
+          all: 'Balanced variety of high-margin local sellers.',
+          'zero-waste': 'Consume nearly 100% of listed scrap with minimal offcut waste.',
+          'quick-batch': 'Fast batchable builds under 45-60 mins per unit.',
+          'laser-hybrid': 'Must leverage the Mecpow X5 Pro 33W diode laser (600×600mm bed) for engravings, stars, inlays, or LightBurn corner jigs.',
+          seasonal: 'High-demand seasonal, holiday, wedding, or gift items.'
+        }[focusMode];
 
-        const prompt = `You are a master woodworking product designer for "JRG Custom Builds" in Pickerington, Ohio.
-Equipment: FLEX 10-inch table saw (1/8" kerf), 12-inch sliding compound miter saw, FLEX trim router, Mecpow X5 Pro 33W diode laser (600x600mm bed, LightBurn), propane torch, Zinsser SealCoat & polyurethane.
-Generate 4 distinct, realistic, high-profit woodworking projects that fit inside the EXACT scrap lumber inventory below. Ensure hourly profit rate is $20+/hr.
+        const prompt = `You are a woodworking product designer & production planner for "JRG Custom Builds" in Pickerington, Ohio.
+Generate 4 distinct, profitable woodworking projects built from the exact scrap inventory below.
 
-FOCUS: ${focusMap[focusMode]}
-${customNote ? `SHOP NOTE: ${customNote}` : ''}
+TOOLS AVAILABLE:
+- FLEX 10-inch table saw (0.125" kerf) & 12-inch sliding compound miter saw
+- Trim router (roundover, chamfer, dado bits)
+- Mecpow X5 Pro 33W diode laser engraver (600x600mm bed, LightBurn)
+- Brad/pin nailers, orbital sander, propane torch, Zinsser SealCoat & polyurethane
+
+PROVEN SELLERS IN THIS NICHE:
+- Rustic/wavy wooden American flags (17"×9.5" desktop or 25"×13" wall size)
+- Military & First Responder challenge coin display racks
+- Farmhouse tiered tabletop risers & trays
+- Cedar outdoor lanterns
+- Interlocking 3D wooden pumpkins / seasonal porch decor
+- Laser-engraved EDC valet trays, serving boards, or repeatable LightBurn alignment jigs
+
+FOCUS: ${focusInstruction}
+${customNote ? `USER SHOP NOTE: ${customNote}` : ''}
 
 SCRAP INVENTORY:
-${invText}`;
+${inventorySummary}
 
-        const schema = {
-          type: 'ARRAY',
-          items: {
-            type: 'OBJECT',
-            properties: {
-              title: { type: 'STRING' },
-              category: { type: 'STRING' },
-              scrapMatchSummary: { type: 'STRING' },
-              wastePercent: { type: 'INTEGER' },
-              finishedDimensions: { type: 'STRING' },
-              suggestedPrice: { type: 'NUMBER' },
-              consumablesCost: { type: 'NUMBER' },
-              buildTimeMinutes: { type: 'INTEGER' },
-              hourlyProfitRate: { type: 'NUMBER' },
-              cutList: {
-                type: 'ARRAY',
-                items: {
-                  type: 'OBJECT',
-                  properties: {
-                    partName: { type: 'STRING' },
-                    qty: { type: 'INTEGER' },
-                    width: { type: 'NUMBER' },
-                    length: { type: 'NUMBER' },
-                    sourceScrap: { type: 'STRING' }
-                  },
-                  required: ['partName', 'qty', 'width', 'length', 'sourceScrap']
-                }
-              },
-              shopWorkflow: {
-                type: 'ARRAY',
-                items: { type: 'STRING' }
-              },
-              laserEnhancementTip: { type: 'STRING' },
-              cutLayout: {
-                type: 'OBJECT',
-                properties: {
-                  stockLabel: { type: 'STRING' },
-                  stockWidth: { type: 'NUMBER' },
-                  stockLength: { type: 'NUMBER' },
-                  parts: {
-                    type: 'ARRAY',
-                    items: {
-                      type: 'OBJECT',
-                      properties: {
-                        name: { type: 'STRING' },
-                        qty: { type: 'INTEGER' },
-                        width: { type: 'NUMBER' },
-                        length: { type: 'NUMBER' }
-                      },
-                      required: ['name', 'qty', 'width', 'length']
-                    }
-                  }
-                },
-                required: ['stockLabel', 'stockWidth', 'stockLength', 'parts']
-              }
-            },
-            required: [
-              'title',
-              'category',
-              'scrapMatchSummary',
-              'wastePercent',
-              'finishedDimensions',
-              'suggestedPrice',
-              'consumablesCost',
-              'buildTimeMinutes',
-              'hourlyProfitRate',
-              'cutList',
-              'shopWorkflow',
-              'laserEnhancementTip',
-              'cutLayout'
-            ]
-          }
-        };
+RULES:
+1. Every cut part in cutList and cutLayout MUST physically fit within the listed scrap dimensions (accounting for 0.125" kerf).
+2. Price realistically for Central Ohio Facebook Marketplace with hourly profit > $20/hr.`;
 
         try {
           const rawJson = await callGemini({
             apiKey,
             parts: [{ text: prompt }],
-            responseSchema: schema
+            responseSchema: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  title: { type: 'STRING' },
+                  category: { type: 'STRING' },
+                  scrapMatchSummary: { type: 'STRING' },
+                  wastePercent: { type: 'INTEGER' },
+                  finishedDimensions: { type: 'STRING' },
+                  suggestedPrice: { type: 'NUMBER' },
+                  consumablesCost: { type: 'NUMBER' },
+                  buildTimeMinutes: { type: 'INTEGER' },
+                  hourlyProfitRate: { type: 'NUMBER' },
+                  cutList: {
+                    type: 'ARRAY',
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        partName: { type: 'STRING' },
+                        qty: { type: 'INTEGER' },
+                        width: { type: 'NUMBER' },
+                        length: { type: 'NUMBER' },
+                        sourceScrap: { type: 'STRING' }
+                      },
+                      required: ['partName', 'qty', 'width', 'length', 'sourceScrap']
+                    }
+                  },
+                  shopWorkflow: { type: 'ARRAY', items: { type: 'STRING' } },
+                  laserEnhancementTip: { type: 'STRING' },
+                  cutLayout: {
+                    type: 'OBJECT',
+                    properties: {
+                      stockLabel: { type: 'STRING' },
+                      stockWidth: { type: 'NUMBER' },
+                      stockLength: { type: 'NUMBER' },
+                      parts: {
+                        type: 'ARRAY',
+                        items: {
+                          type: 'OBJECT',
+                          properties: {
+                            name: { type: 'STRING' },
+                            qty: { type: 'INTEGER' },
+                            width: { type: 'NUMBER' },
+                            length: { type: 'NUMBER' }
+                          },
+                          required: ['name', 'qty', 'width', 'length']
+                        }
+                      }
+                    },
+                    required: ['stockLabel', 'stockWidth', 'stockLength', 'parts']
+                  }
+                },
+                required: [
+                  'title',
+                  'category',
+                  'scrapMatchSummary',
+                  'wastePercent',
+                  'finishedDimensions',
+                  'suggestedPrice',
+                  'consumablesCost',
+                  'buildTimeMinutes',
+                  'hourlyProfitRate',
+                  'cutList',
+                  'shopWorkflow',
+                  'laserEnhancementTip',
+                  'cutLayout'
+                ]
+              }
+            }
           });
-          const parsed = JSON.parse(rawJson).map((p, i) => ({
+
+          const parsed = JSON.parse(rawJson).map((p, idx) => ({
             ...p,
-            id: `proj_${Date.now()}_${i}`
+            id: `proj_${Date.now()}_${idx}`
           }));
           setProjects(parsed);
-          notify(`Generated ${parsed.length} custom builds!`);
+          notify(`Generated ${parsed.length} custom scrap builds!`);
         } catch (err) {
-          setGenError(err.message || 'Generation failed.');
+          setGenError(err.message || 'Failed to generate ideas.');
         } finally {
           setIsGenerating(false);
         }
       };
 
       // -----------------------------------------------------------------------
-      // BUILD QUEUE & FB MARKETPLACE LISTING GENERATOR
+      // BUILD QUEUE & FACEBOOK MARKETPLACE LISTING GENERATOR
       // -----------------------------------------------------------------------
       const toggleSaveBuild = (project) => {
         const exists = savedBuilds.some((b) => b.title === project.title);
@@ -1145,7 +1188,7 @@ ${invText}`;
             { ...project, status: 'To Cut', savedAt: new Date().toLocaleDateString() },
             ...prev
           ]);
-          notify('Added to JRG Build Queue!');
+          notify('Saved to JRG Build Queue!');
         }
       };
 
@@ -1164,7 +1207,7 @@ ${invText}`;
         setCopiedListing(false);
         setIsDraftingListing(true);
 
-        const fallbackDraft = `Handcrafted ${project.title} - $${project.suggestedPrice}\n\n• Built locally by JRG Custom Builds (Pickerington, OH)\n• Finished Dimensions: ${project.finishedDimensions}\n• Crafted from solid wood (${project.scrapMatchSummary}) & sealed for durability\n• Custom 33W laser engraving personalization available upon request!\n\nPorch pickup in Pickerington near Hill Rd / I-70. Cash or Venmo accepted. Message to claim!`;
+        const fallbackDraft = `Handcrafted ${project.title} - $${project.suggestedPrice}\n\n• Dimensions: ${project.finishedDimensions}\n• Built from solid wood (${project.scrapMatchSummary})\n• Sealed with durable protective finish\n• Custom 33W laser personalization available upon request\n\nLocal pickup in Pickerington, OH (near Columbus / Reynoldsburg / Canal Winchester). Cash or Venmo accepted — message JRG Custom Builds to claim!`;
 
         if (!apiKey) {
           setListingText(fallbackDraft);
@@ -1173,18 +1216,15 @@ ${invText}`;
         }
 
         try {
-          const prompt = `Write a high-converting Facebook Marketplace listing for "JRG Custom Builds" in Pickerington, Ohio.
+          const prompt = `Write a crisp, high-converting Facebook Marketplace listing for "JRG Custom Builds" in Pickerington, Ohio.
 Item: ${project.title}
 Dimensions: ${project.finishedDimensions}
 Price: $${project.suggestedPrice}
-Wood/Details: ${project.scrapMatchSummary}. Custom 33W diode laser engraving personalization available.
-Include catchy title, clean bullet points, custom engraving callout, and Pickerington OH local pickup / Venmo/cash info. Ready to paste.`;
+Materials: ${project.scrapMatchSummary}
+Include bullet points for dimensions/materials, custom 33W laser engraving option, and local pickup in Pickerington, OH. Ready to copy-paste.`;
 
-          const draft = await callGemini({
-            apiKey,
-            parts: [{ text: prompt }]
-          });
-          setListingText(draft.trim());
+          const text = await callGemini({ apiKey, parts: [{ text: prompt }] });
+          setListingText(text || fallbackDraft);
         } catch (err) {
           setListingText(fallbackDraft);
         } finally {
@@ -1194,7 +1234,7 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
 
       const copyOrShareListing = async () => {
         try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
+          if (navigator.clipboard && window.isSecureContext) {
             await navigator.clipboard.writeText(listingText);
           } else {
             const ta = document.createElement('textarea');
@@ -1213,83 +1253,87 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
       };
 
       // -----------------------------------------------------------------------
-      // RENDER UI
+      // RENDER
       // -----------------------------------------------------------------------
       return (
-        <div className="min-h-screen bg-stone-950 text-stone-100">
-          {/* Toast Banner */}
+        <div className="min-h-screen flex flex-col">
+          {/* Top Toast Banner */}
           {toast && (
-            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-amber-500 text-stone-950 font-extrabold text-xs px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 whitespace-nowrap">
+            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-amber-500 text-stone-950 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 whitespace-nowrap">
               <Icon name="check" className="w-4 h-4" />
               <span>{toast}</span>
             </div>
           )}
 
-          {/* Top App Header */}
-          <header className="sticky top-0 z-30 bg-stone-900/95 backdrop-blur-md border-b border-stone-800">
-            {/* Subtle Embedded Iframe Alert Bar for Google Sites */}
-            {isEmbeddedIframe && (
-              <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-1.5">
-                <div className="max-w-5xl mx-auto flex items-center justify-between gap-2 text-[11px]">
-                  <span className="text-amber-300 font-semibold truncate">
-                    Embedded View: Live iPhone camera requires full Safari
-                  </span>
-                  <a
-                    href={fullScreenSafariHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-2.5 py-0.5 rounded-md bg-amber-500 text-stone-950 font-extrabold shrink-0 hover:bg-amber-400 transition"
-                  >
-                    Open Full Screen ↗
-                  </a>
-                </div>
+          {/* Embedded Google Sites Top Banner */}
+          {isEmbeddedIframe && (
+            <div className="bg-amber-500/15 border-b border-amber-500/40 px-3 py-2">
+              <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-amber-200 font-semibold">
+                  Embedded View: Open directly in Safari for full-screen live camera & mic.
+                </span>
+                <button
+                  onClick={openDirectSafariLink}
+                  className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold flex items-center gap-1.5 shadow"
+                >
+                  <Icon name="external" className="w-3.5 h-3.5" />
+                  <span>Open Full Screen in Safari</span>
+                </button>
               </div>
-            )}
+            </div>
+          )}
 
-            <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          {/* Sticky App Header */}
+          <header className="sticky top-0 z-30 bg-stone-900/95 backdrop-blur-md border-b border-stone-800 px-3 sm:px-6 py-3">
+            <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center shrink-0 shadow-lg">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center shrink-0 shadow">
                   <Icon name="hammer" className="w-5 h-5 text-stone-950" />
                 </div>
                 <div className="min-w-0">
-                  <h1 className="text-base sm:text-lg font-extrabold tracking-tight truncate">
+                  <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-stone-100 truncate">
                     Scrap-to-Profit Studio
                   </h1>
-                  <p className="text-[11px] text-stone-400 truncate">JRG Custom Builds • Mobile Shop</p>
+                  <p className="text-[11px] text-stone-400 truncate">
+                    JRG Custom Builds • Shop Optimizer
+                  </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
                 <button
-                  onClick={() => setWorkbenchOpen(true)}
-                  className="h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition"
+                  onClick={() => {
+                    setWorkbenchOpen(true);
+                    if (!isEmbeddedIframe && !cameraActive) startWorkbenchCamera();
+                  }}
+                  className="h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition active:scale-95"
                 >
                   <Icon name="video" className="w-4 h-4" />
-                  <span>Live Bench</span>
+                  <span className="hidden xs:inline">Live Bench</span>
+                  <span className="xs:hidden">Live</span>
                 </button>
 
                 <button
                   onClick={() => setShowSettings((s) => !s)}
                   className={`h-10 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
                     apiKey
-                      ? 'bg-stone-800 border-stone-700 text-amber-400'
-                      : 'bg-amber-500/20 border-amber-500 text-amber-300 animate-pulse'
+                      ? 'bg-stone-950 border-stone-700 text-emerald-400'
+                      : 'bg-amber-500/15 border-amber-500 text-amber-300 animate-pulse'
                   }`}
-                  aria-label="API Key Settings"
                 >
-                  <Icon name="key" className="w-4 h-4" />
-                  <span className="hidden sm:inline">{apiKey ? 'API Key' : 'Set Key'}</span>
+                  <Icon name="key" className="w-3.5 h-3.5" />
+                  <span>{apiKey ? 'Key Saved' : 'Set Key'}</span>
                 </button>
               </div>
             </div>
 
-            {/* Collapsible API Key Drawer */}
+            {/* Collapsible Gemini API Key Drawer */}
             {showSettings && (
-              <div className="bg-stone-900 border-b border-stone-800 px-4 py-3.5">
-                <div className="max-w-5xl mx-auto space-y-2.5">
+              <div className="max-w-6xl mx-auto mt-3 pt-3 border-t border-stone-800">
+                <div className="bg-stone-950 border border-stone-800 rounded-2xl p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-amber-400">
-                      Google Gemini API Key (Saved Locally on iPhone)
+                      Gemini API Key (Saved in Safari & Home Screen App)
                     </span>
                     <button
                       onClick={() => setShowSettings(false)}
@@ -1298,124 +1342,126 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                       <Icon name="x" className="w-4 h-4" />
                     </button>
                   </div>
-
-                  <form onSubmit={handleSaveApiKey} className="flex flex-col sm:flex-row gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="password"
                       value={keyInput}
                       onChange={(e) => setKeyInput(e.target.value)}
-                      placeholder="Paste AIzaSy... Gemini API key here"
-                      className="flex-1 h-11 bg-stone-950 border border-stone-700 rounded-xl px-3.5 text-sm text-stone-100 focus:outline-none focus:border-amber-500"
+                      placeholder="Paste AIza... Gemini API Key"
+                      className="flex-1 h-11 bg-stone-900 border border-stone-700 rounded-xl px-3.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-amber-500"
                     />
                     <div className="flex gap-2">
                       <button
-                        type="submit"
+                        onClick={handleTestKey}
+                        disabled={testingKey}
+                        className="flex-1 sm:flex-none h-11 px-4 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 font-bold text-xs"
+                      >
+                        {testingKey ? 'Testing...' : 'Test Key'}
+                      </button>
+                      <button
+                        onClick={handleSaveKey}
                         className="flex-1 sm:flex-none h-11 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold text-xs"
                       >
                         Save Key
                       </button>
-                      <button
-                        type="button"
-                        onClick={handleTestApiKey}
-                        disabled={testingKey}
-                        className="flex-1 sm:flex-none h-11 px-4 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-200 font-bold text-xs"
-                      >
-                        {testingKey ? 'Testing...' : 'Test Key'}
-                      </button>
                     </div>
-                  </form>
-
+                  </div>
                   {keyTestStatus && (
-                    <p className={`text-xs font-medium ${keyTestStatus.startsWith('Error') ? 'text-red-400' : 'text-emerald-400'}`}>
-                      {keyTestStatus}
-                    </p>
+                    <p className="text-xs text-emerald-400 font-medium">{keyTestStatus}</p>
                   )}
-                  <p className="text-[11px] text-stone-400">
-                    Tip: You can also bookmark <code className="text-amber-300">?key=YOUR_KEY</code> once to auto-save it into your iPhone Home Screen Web App.
-                  </p>
                 </div>
               </div>
             )}
           </header>
 
           {/* Main Workspace Container */}
-          <main className="max-w-5xl mx-auto px-4 pt-4 space-y-5">
-            {/* TAB 1: SCRAP PILE INVENTORY */}
-            {activeTab === 'scrap' && (
-              <div className="space-y-4">
-                {/* Summary Bar & Presets */}
-                <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 shadow-lg">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
-                      Scrap Bin Totals
-                    </span>
-                    <div className="flex gap-1.5">
-                      <button
-                        onClick={() => loadPreset('flagOffcuts')}
-                        className="h-8 px-2.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[11px] font-semibold text-stone-200 border border-stone-700"
-                      >
-                        + Flag Drops
-                      </button>
-                      <button
-                        onClick={() => loadPreset('cedarHardwood')}
-                        className="h-8 px-2.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[11px] font-semibold text-stone-200 border border-stone-700"
-                      >
-                        + Cedar Mix
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5 text-center">
-                      <div className="text-lg font-extrabold text-stone-100">{stats.pieces}</div>
-                      <div className="text-[11px] text-stone-400">Pieces</div>
-                    </div>
-                    <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5 text-center">
-                      <div className="text-lg font-extrabold text-amber-400">{stats.bf}</div>
-                      <div className="text-[11px] text-stone-400">Board Ft</div>
-                    </div>
-                    <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5 text-center">
-                      <div className="text-lg font-extrabold text-emerald-400">{stats.sqIn}</div>
-                      <div className="text-[11px] text-stone-400">Sq Inches</div>
-                    </div>
+          <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 pt-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* ===============================================================
+                LEFT / TAB 1: SCRAP BIN & PHOTO SCANNER
+            =============================================================== */}
+            <section
+              className={`lg:col-span-5 space-y-4 ${
+                activeTab !== 'scrap' ? 'hidden lg:block' : 'block'
+              }`}
+            >
+              {/* Scrap Stats + Quick Presets */}
+              <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 shadow-lg">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                    <Icon name="package" className="w-4 h-4" />
+                    <span>Scrap Lumber Pile</span>
+                  </span>
+                  <div className="flex gap-1.5">
+                    <button
+                      onClick={() => loadPreset('flagOffcuts')}
+                      className="text-[11px] px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold"
+                    >
+                      Flag Drops
+                    </button>
+                    <button
+                      onClick={() => loadPreset('cedarHardwood')}
+                      className="text-[11px] px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 font-semibold"
+                    >
+                      Cedar Mix
+                    </button>
                   </div>
                 </div>
 
-                {/* iPhone Rear Camera AI Scrap Scanner */}
-                <div className="bg-stone-900 border border-dashed border-amber-500/40 rounded-2xl p-4">
-                  <div className="flex items-center justify-between gap-3">
+                <div className="grid grid-cols-3 gap-2 mb-4">
+                  <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5 text-center">
+                    <div className="text-base sm:text-lg font-extrabold text-stone-100">
+                      {stats.pieces}
+                    </div>
+                    <div className="text-[11px] text-stone-400">Pieces</div>
+                  </div>
+                  <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5 text-center">
+                    <div className="text-base sm:text-lg font-extrabold text-amber-400">
+                      {stats.bf}
+                    </div>
+                    <div className="text-[11px] text-stone-400">Board Ft</div>
+                  </div>
+                  <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5 text-center">
+                    <div className="text-base sm:text-lg font-extrabold text-emerald-400">
+                      {stats.sqIn}
+                    </div>
+                    <div className="text-[11px] text-stone-400">Sq. In.</div>
+                  </div>
+                </div>
+
+                {/* iPhone Rear-Camera Photo Scan Box */}
+                <div className="bg-stone-950 border border-dashed border-amber-500/40 rounded-xl p-3.5 mb-4">
+                  <div className="flex items-center justify-between gap-2">
                     <div>
-                      <h2 className="text-sm font-bold text-stone-100 flex items-center gap-1.5">
+                      <div className="text-xs font-bold text-stone-100 flex items-center gap-1.5">
                         <Icon name="camera" className="w-4 h-4 text-amber-400" />
-                        <span>Snap Scrap Pile (AI Vision)</span>
-                      </h2>
-                      <p className="text-xs text-stone-400 mt-0.5">
-                        Take a photo of your offcut bin to auto-log species & sizes
+                        <span>AI Scrap Pile Photo Scan</span>
+                      </div>
+                      <p className="text-[11px] text-stone-400 mt-0.5">
+                        Snap your cutoff bin on iPhone to auto-log boards
                       </p>
                     </div>
-
                     <input
                       ref={fileInputRef}
                       type="file"
                       accept="image/*"
                       capture="environment"
-                      onChange={handlePhotoUpload}
+                      onChange={handlePhotoScan}
                       className="hidden"
                     />
                     <button
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isScanningPhoto}
-                      className="h-11 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-stone-950 font-extrabold text-xs flex items-center gap-1.5 shrink-0 shadow-md"
+                      className="h-10 px-3.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-bold text-xs flex items-center gap-1.5 shrink-0"
                     >
                       {isScanningPhoto ? (
                         <>
-                          <Icon name="refresh" className="w-4 h-4 animate-spin" />
+                          <Icon name="refresh" className="w-3.5 h-3.5 animate-spin" />
                           <span>Scanning...</span>
                         </>
                       ) : (
                         <>
-                          <Icon name="camera" className="w-4 h-4" />
-                          <span>Scan Pile</span>
+                          <Icon name="camera" className="w-3.5 h-3.5" />
+                          <span>Scan Photo</span>
                         </>
                       )}
                     </button>
@@ -1424,69 +1470,78 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                   {scanError && <p className="text-xs text-red-400 mt-2">{scanError}</p>}
 
                   {scannedCandidates.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-stone-800 space-y-2">
+                    <div className="mt-3 pt-2.5 border-t border-stone-800 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-emerald-400">
-                          Detected {scannedCandidates.length} Scrap Groups:
+                          Found {scannedCandidates.length} groups:
                         </span>
                         <button
-                          onClick={importScannedCandidates}
-                          className="h-8 px-3 rounded-lg bg-emerald-600 text-white font-bold text-xs"
+                          onClick={importScanned}
+                          className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold"
                         >
-                          + Add All to Bin
+                          + Add All
                         </button>
                       </div>
                       {scannedCandidates.map((c, idx) => (
-                        <div key={idx} className="text-xs bg-stone-950 px-3 py-2 rounded-lg text-stone-300 border border-stone-800">
-                          <strong>{c.qty}×</strong> {c.species} ({c.thickness}" × {c.width}" × {c.length}")
+                        <div
+                          key={idx}
+                          className="text-xs bg-stone-900 px-2.5 py-1.5 rounded-lg text-stone-300"
+                        >
+                          <strong>{c.qty}×</strong> {c.species} ({c.thickness}" × {c.width}" ×{' '}
+                          {c.length}")
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
 
-                {/* Quick-Add Scrap Form */}
-                <form onSubmit={handleAddScrap} className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-3 shadow-lg">
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-stone-400">
-                    Add Offcut Manually
-                  </h2>
-
+                {/* Manual Entry Form */}
+                <form onSubmit={addScrapPiece} className="space-y-3">
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">Species</label>
+                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">
+                        Species
+                      </label>
                       <select
                         value={species}
                         onChange={(e) => setSpecies(e.target.value)}
                         className="w-full h-11 bg-stone-950 border border-stone-700 rounded-xl px-3 text-sm text-stone-100"
                       >
-                        {WOOD_SPECIES.map((s) => (
-                          <option key={s} value={s}>{s}</option>
+                        {WOOD_SPECIES.map((sp) => (
+                          <option key={sp} value={sp}>
+                            {sp}
+                          </option>
                         ))}
                       </select>
                     </div>
-
                     <div>
-                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">Thickness</label>
+                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">
+                        Thickness
+                      </label>
                       <select
                         value={thickness}
                         onChange={(e) => setThickness(Number(e.target.value))}
                         className="w-full h-11 bg-stone-950 border border-stone-700 rounded-xl px-3 text-sm text-stone-100"
                       >
                         {THICKNESS_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
                         ))}
                       </select>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">Qty</label>
+                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">
+                        Qty
+                      </label>
                       <input
                         type="number"
                         inputMode="numeric"
                         min="1"
-                        max="500"
+                        max="200"
                         value={qty}
                         onChange={(e) => setQty(e.target.value)}
                         className="w-full h-11 bg-stone-950 border border-stone-700 rounded-xl px-3 text-sm text-stone-100"
@@ -1494,13 +1549,15 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">Width (in)</label>
+                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">
+                        Width (in)
+                      </label>
                       <input
                         type="number"
                         inputMode="decimal"
                         step="0.125"
                         min="0.25"
-                        max="60"
+                        max="48"
                         value={width}
                         onChange={(e) => setWidth(e.target.value)}
                         className="w-full h-11 bg-stone-950 border border-stone-700 rounded-xl px-3 text-sm text-stone-100"
@@ -1508,13 +1565,15 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">Length (in)</label>
+                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">
+                        Length (in)
+                      </label>
                       <input
                         type="number"
                         inputMode="decimal"
                         step="0.25"
                         min="1"
-                        max="144"
+                        max="120"
                         value={length}
                         onChange={(e) => setLength(e.target.value)}
                         className="w-full h-11 bg-stone-950 border border-stone-700 rounded-xl px-3 text-sm text-stone-100"
@@ -1525,155 +1584,213 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
 
                   <button
                     type="submit"
-                    className="w-full h-11 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-amber-400 font-extrabold text-sm flex items-center justify-center gap-2 active:scale-[0.99]"
+                    className="w-full h-11 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-amber-400 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.99]"
                   >
                     <Icon name="plus" className="w-4 h-4" />
                     <span>Add Scrap Piece</span>
                   </button>
                 </form>
 
-                {/* Active Scrap Inventory List */}
-                <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-2.5 shadow-lg">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-stone-400">
-                      Logged Scraps ({inventory.length})
-                    </h2>
-                    {inventory.length > 0 && (
-                      <button
-                        onClick={() => setInventory([])}
-                        className="text-xs text-stone-500 hover:text-red-400 py-1 px-2"
-                      >
-                        Clear All
-                      </button>
-                    )}
-                  </div>
-
-                  {inventory.length === 0 ? (
-                    <p className="text-xs text-stone-500 text-center py-6">
-                      No scraps logged yet. Add pieces above or tap a preset.
-                    </p>
+                {/* Primary Mobile CTA Button */}
+                <button
+                  onClick={generateProjects}
+                  disabled={isGenerating || inventory.length === 0}
+                  className="mt-3 w-full h-12 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-50 text-stone-950 font-extrabold text-sm shadow-lg flex items-center justify-center gap-2 transition active:scale-[0.99]"
+                >
+                  {isGenerating ? (
+                    <>
+                      <Icon name="refresh" className="w-4 h-4 animate-spin" />
+                      <span>Calculating Cuts & Profit...</span>
+                    </>
                   ) : (
-                    <div className="space-y-2">
-                      {inventory.map((it) => (
-                        <div
-                          key={it.id}
-                          className="bg-stone-950 border border-stone-800 rounded-xl p-3 flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0">
-                            <div className="font-bold text-sm text-stone-100 truncate">{it.species}</div>
-                            <div className="text-xs font-mono text-amber-400 mt-0.5">
-                              {it.thickness}" T × {it.width}" W × {it.length}" L
-                            </div>
-                          </div>
+                    <>
+                      <Icon name="sparkles" className="w-4 h-4" />
+                      <span>Turn Scrap Into Profit</span>
+                    </>
+                  )}
+                </button>
+              </div>
 
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              onClick={() => updateQty(it.id, -1)}
-                              className="w-9 h-9 rounded-lg bg-stone-900 border border-stone-700 font-bold text-base"
-                            >
-                              -
-                            </button>
-                            <span className="w-7 text-center font-mono font-extrabold text-sm text-amber-400">
-                              {it.qty}
-                            </span>
-                            <button
-                              onClick={() => updateQty(it.id, 1)}
-                              className="w-9 h-9 rounded-lg bg-stone-900 border border-stone-700 font-bold text-base"
-                            >
-                              +
-                            </button>
-                            <button
-                              onClick={() => setInventory((p) => p.filter((x) => x.id !== it.id))}
-                              className="w-9 h-9 ml-1 rounded-lg bg-stone-900 border border-stone-800 text-stone-400 hover:text-red-400 flex items-center justify-center"
-                            >
-                              <Icon name="trash" className="w-4 h-4" />
-                            </button>
+              {/* Logged Scrap List */}
+              <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 shadow-lg">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-stone-400">
+                    Active Pile ({inventory.length})
+                  </span>
+                  {inventory.length > 0 && (
+                    <button
+                      onClick={() => setInventory([])}
+                      className="text-xs text-stone-500 hover:text-red-400"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                {inventory.length === 0 ? (
+                  <p className="text-xs text-stone-500 text-center py-6">
+                    No scraps logged yet. Add dimensions above or tap a preset.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-80 overflow-y-auto">
+                    {inventory.map((it) => (
+                      <div
+                        key={it.id}
+                        className="bg-stone-950 border border-stone-800 rounded-xl p-3 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-sm text-stone-100 truncate">
+                            {it.species}
+                          </div>
+                          <div className="text-xs font-mono text-amber-300 mt-0.5">
+                            {it.thickness}" × {it.width}" × {it.length}"
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  )}
 
-                  {/* Big CTA to Generate Ideas */}
-                  <button
-                    onClick={generateProjects}
-                    disabled={isGenerating || inventory.length === 0}
-                    className="w-full h-12 mt-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-50 text-stone-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg active:scale-[0.99]"
-                  >
-                    <Icon name="sparkles" className="w-4 h-4" />
-                    <span>Turn These Scraps Into Project Ideas</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 2: PROJECT IDEAS & CUT OPTIMIZER */}
-            {activeTab === 'ideas' && (
-              <div className="space-y-4">
-                <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-3 shadow-lg">
-                  <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                    {FOCUS_MODES.map((m) => (
-                      <button
-                        key={m.id}
-                        onClick={() => setFocusMode(m.id)}
-                        className={`h-9 px-3 rounded-xl text-xs font-bold border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition ${
-                          focusMode === m.id
-                            ? 'bg-amber-500/20 border-amber-500 text-amber-300'
-                            : 'bg-stone-950 border-stone-800 text-stone-400'
-                        }`}
-                      >
-                        <Icon name={m.icon} className="w-3.5 h-3.5" />
-                        <span>{m.label}</span>
-                      </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            onClick={() => adjustQty(it.id, -1)}
+                            className="w-9 h-9 rounded-xl bg-stone-900 border border-stone-700 text-stone-200 font-bold text-base"
+                          >
+                            -
+                          </button>
+                          <span className="w-7 text-center font-mono font-bold text-sm text-amber-400">
+                            {it.qty}
+                          </span>
+                          <button
+                            onClick={() => adjustQty(it.id, 1)}
+                            className="w-9 h-9 rounded-xl bg-stone-900 border border-stone-700 text-stone-200 font-bold text-base"
+                          >
+                            +
+                          </button>
+                          <button
+                            onClick={() =>
+                              setInventory((prev) => prev.filter((x) => x.id !== it.id))
+                            }
+                            className="w-9 h-9 ml-0.5 rounded-xl bg-stone-900 border border-stone-800 text-stone-400 hover:text-red-400 flex items-center justify-center"
+                          >
+                            <Icon name="trash" className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
                     ))}
                   </div>
+                )}
+              </div>
+            </section>
 
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="text"
-                      value={customNote}
-                      onChange={(e) => setCustomNote(e.target.value)}
-                      placeholder="Optional note (e.g., 'Need Father's Day gift ideas' or 'Use 33W laser')..."
-                      className="flex-1 h-11 bg-stone-950 border border-stone-700 rounded-xl px-3.5 text-sm text-stone-100 placeholder-stone-500"
-                    />
+            {/* ===============================================================
+                RIGHT / TABS 2 & 3: GENERATED IDEAS & BUILD QUEUE
+            =============================================================== */}
+            <section
+              className={`lg:col-span-7 space-y-4 ${
+                activeTab === 'scrap' ? 'hidden lg:block' : 'block'
+              }`}
+            >
+              {/* Filter Bar */}
+              <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 shadow-lg space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                    <Icon name="sparkles" className="w-4 h-4" />
+                    <span>{activeTab === 'queue' ? 'Saved Build Queue' : 'Profitable Build Ideas'}</span>
+                  </span>
+
+                  <div className="hidden lg:flex bg-stone-950 p-1 rounded-xl border border-stone-800">
                     <button
-                      onClick={generateProjects}
-                      disabled={isGenerating}
-                      className="h-11 px-5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-stone-950 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shrink-0 active:scale-95"
+                      onClick={() => setActiveTab('ideas')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold ${
+                        activeTab !== 'queue'
+                          ? 'bg-amber-500 text-stone-950'
+                          : 'text-stone-400'
+                      }`}
                     >
-                      {isGenerating ? (
-                        <>
-                          <Icon name="refresh" className="w-4 h-4 animate-spin" />
-                          <span>Generating...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Icon name="sparkles" className="w-4 h-4" />
-                          <span>Generate Plans</span>
-                        </>
-                      )}
+                      Ideas ({projects.length})
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('queue')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold ${
+                        activeTab === 'queue'
+                          ? 'bg-amber-500 text-stone-950'
+                          : 'text-stone-400'
+                      }`}
+                    >
+                      Queue ({savedBuilds.length})
                     </button>
                   </div>
-
-                  {genError && <p className="text-xs text-red-400">{genError}</p>}
                 </div>
 
-                {projects.length === 0 && !isGenerating && (
-                  <div className="bg-stone-900/60 border border-stone-800 rounded-2xl p-8 text-center space-y-2">
-                    <p className="text-sm font-bold text-stone-200">No Plans Generated Yet</p>
-                    <p className="text-xs text-stone-400">
-                      Tap "Generate Plans" above to turn your {stats.pieces} logged scrap pieces into profitable builds.
-                    </p>
-                  </div>
+                {activeTab !== 'queue' && (
+                  <>
+                    <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                      {FOCUS_MODES.map((m) => (
+                        <button
+                          key={m.id}
+                          onClick={() => setFocusMode(m.id)}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold border whitespace-nowrap flex items-center gap-1.5 transition ${
+                            focusMode === m.id
+                              ? 'bg-amber-500/20 border-amber-500 text-amber-300'
+                              : 'bg-stone-950 border-stone-800 text-stone-400'
+                          }`}
+                        >
+                          <Icon name={m.icon} className="w-3.5 h-3.5" />
+                          <span>{m.label}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={customNote}
+                        onChange={(e) => setCustomNote(e.target.value)}
+                        placeholder="Optional note (e.g., 'Father's Day' or '33W laser jig')..."
+                        className="flex-1 h-11 bg-stone-950 border border-stone-700 rounded-xl px-3.5 text-sm text-stone-100 placeholder-stone-500"
+                      />
+                      <button
+                        onClick={generateProjects}
+                        disabled={isGenerating}
+                        className="h-11 px-5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-stone-950 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shrink-0"
+                      >
+                        <Icon name="sparkles" className="w-4 h-4" />
+                        <span>{isGenerating ? 'Building Plans...' : 'Generate Ideas'}</span>
+                      </button>
+                    </div>
+                  </>
                 )}
 
-                {projects.map((proj) => {
+                {genError && <p className="text-xs text-red-400">{genError}</p>}
+              </div>
+
+              {/* Project Cards List */}
+              {activeTab !== 'queue' && projects.length === 0 && !isGenerating && (
+                <div className="bg-stone-900/60 border border-stone-800 rounded-2xl p-8 text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center mx-auto mb-3 text-amber-400">
+                    <Icon name="hammer" className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-stone-100">
+                    No Ideas Generated Yet
+                  </h3>
+                  <p className="text-xs text-stone-400 max-w-sm mx-auto mt-1">
+                    Tap <strong>Generate Ideas</strong> above to turn your logged scrap pile into
+                    cut lists, 2D kerf diagrams, and Marketplace listings.
+                  </p>
+                </div>
+              )}
+
+              <div className="space-y-4">
+                {(activeTab === 'queue' ? savedBuilds : projects).map((proj) => {
                   const isSaved = savedBuilds.some((b) => b.title === proj.title);
-                  const netProfit = Math.max(0, Number(proj.suggestedPrice || 0) - Number(proj.consumablesCost || 0));
+                  const net = Math.max(
+                    0,
+                    Number(proj.suggestedPrice || 0) - Number(proj.consumablesCost || 0)
+                  );
 
                   return (
-                    <article key={proj.id || proj.title} className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-3 shadow-lg">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
+                    <article
+                      key={proj.id || proj.title}
+                      className="bg-stone-900 border border-stone-800 rounded-2xl p-4 sm:p-5 shadow-lg"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2.5">
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5 mb-1">
                             <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
@@ -1682,27 +1799,42 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                               ~{proj.wastePercent}% Waste
                             </span>
+                            <span className="text-[11px] font-mono text-stone-400">
+                              {proj.finishedDimensions}
+                            </span>
                           </div>
-                          <h3 className="text-base sm:text-lg font-extrabold text-stone-100">{proj.title}</h3>
-                          <p className="text-xs text-stone-400 mt-0.5">{proj.finishedDimensions} • {proj.scrapMatchSummary}</p>
+                          <h3 className="text-base sm:text-lg font-extrabold text-stone-100">
+                            {proj.title}
+                          </h3>
+                          <p className="text-xs text-stone-300 mt-0.5">
+                            <strong className="text-amber-300">Uses:</strong>{' '}
+                            {proj.scrapMatchSummary}
+                          </p>
                         </div>
 
-                        <div className="flex gap-2">
+                        <div className="flex items-center gap-2">
+                          {activeTab === 'queue' && (
+                            <button
+                              onClick={() => cycleBuildStatus(proj.title)}
+                              className="h-9 px-3 rounded-xl bg-stone-800 border border-stone-600 text-amber-300 text-xs font-bold"
+                            >
+                              {proj.status || 'To Cut'}
+                            </button>
+                          )}
                           <button
                             onClick={() => toggleSaveBuild(proj)}
                             className={`h-9 px-3 rounded-xl text-xs font-bold border flex items-center gap-1.5 ${
                               isSaved
                                 ? 'bg-amber-500 text-stone-950 border-amber-400'
-                                : 'bg-stone-950 border-stone-700 text-stone-200'
+                                : 'bg-stone-950 text-stone-200 border-stone-700'
                             }`}
                           >
                             <Icon name="bookmark" className="w-3.5 h-3.5" />
-                            <span>{isSaved ? 'Saved' : 'Queue'}</span>
+                            <span>{isSaved ? 'Saved' : 'Save'}</span>
                           </button>
-
                           <button
                             onClick={() => openListingModal(proj)}
-                            className="h-9 px-3 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1.5"
+                            className="h-9 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5"
                           >
                             <Icon name="share" className="w-3.5 h-3.5" />
                             <span>FB Post</span>
@@ -1710,264 +1842,238 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                         </div>
                       </div>
 
-                      {/* Financials Grid */}
-                      <div className="grid grid-cols-3 gap-2">
+                      {/* Profit Metrics */}
+                      <div className="grid grid-cols-3 gap-2 mt-3.5">
                         <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5">
-                          <div className="text-[10px] text-stone-400">Sale Price</div>
-                          <div className="text-base font-extrabold text-emerald-400">${proj.suggestedPrice}</div>
-                          <div className="text-[10px] text-stone-500">Net ${netProfit}</div>
+                          <div className="text-[10px] text-stone-400">Price / Net</div>
+                          <div className="text-sm sm:text-base font-extrabold text-emerald-400">
+                            ${proj.suggestedPrice}{' '}
+                            <span className="text-xs text-stone-400 font-normal">(${net})</span>
+                          </div>
                         </div>
                         <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5">
                           <div className="text-[10px] text-stone-400">Shop Time</div>
-                          <div className="text-base font-extrabold text-stone-100">{proj.buildTimeMinutes}m</div>
-                          <div className="text-[10px] text-stone-500">Batchable</div>
+                          <div className="text-sm sm:text-base font-extrabold text-stone-100">
+                            {proj.buildTimeMinutes} min
+                          </div>
                         </div>
                         <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5">
                           <div className="text-[10px] text-stone-400">Hourly Rate</div>
-                          <div className="text-base font-extrabold text-amber-400">${proj.hourlyProfitRate}/hr</div>
-                          <div className="text-[10px] text-emerald-400">{proj.hourlyProfitRate >= 20 ? '$20+ Target' : 'Quick Flip'}</div>
+                          <div className="text-sm sm:text-base font-extrabold text-amber-400">
+                            ${proj.hourlyProfitRate}/hr
+                          </div>
                         </div>
                       </div>
 
-                      {/* 2D Cut Nesting Diagram */}
+                      {/* 2D Visual Cut Layout */}
                       {proj.cutLayout && <CutLayoutDiagram cutLayout={proj.cutLayout} />}
 
                       {/* Cut List */}
-                      <div className="overflow-x-auto rounded-xl border border-stone-800">
+                      <div className="mt-3.5 overflow-x-auto rounded-xl border border-stone-800">
                         <table className="w-full text-left text-xs">
                           <thead className="bg-stone-950 text-stone-400 border-b border-stone-800">
                             <tr>
-                              <th className="py-2 px-2.5">Part</th>
+                              <th className="py-2 px-3">Part</th>
                               <th className="py-2 px-2">Qty</th>
-                              <th className="py-2 px-2">W × L</th>
-                              <th className="py-2 px-2.5">Scrap</th>
+                              <th className="py-2 px-2">Size (W×L)</th>
+                              <th className="py-2 px-3">Source</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-stone-800/80 bg-stone-950/40">
                             {proj.cutList?.map((c, idx) => (
                               <tr key={idx}>
-                                <td className="py-2 px-2.5 font-semibold text-stone-200">{c.partName}</td>
+                                <td className="py-2 px-3 font-semibold text-stone-200">
+                                  {c.partName}
+                                </td>
                                 <td className="py-2 px-2 font-mono text-amber-400">{c.qty}</td>
-                                <td className="py-2 px-2 font-mono text-stone-300">{c.width}"×{c.length}"</td>
-                                <td className="py-2 px-2.5 text-stone-400">{c.sourceScrap}</td>
+                                <td className="py-2 px-2 font-mono text-stone-300">
+                                  {c.width}"×{c.length}"
+                                </td>
+                                <td className="py-2 px-3 text-stone-400">{c.sourceScrap}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
 
-                      {/* Steps & 33W Laser Tip */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {/* Workflow & 33W Laser Tip */}
+                      <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="bg-stone-950 border border-stone-800 rounded-xl p-3">
-                          <h4 className="text-xs font-bold text-stone-200 mb-1">Shop Build Steps</h4>
+                          <div className="text-xs font-bold text-stone-200 mb-1">
+                            Shop Steps
+                          </div>
                           <ol className="list-decimal list-inside space-y-1 text-xs text-stone-300">
-                            {proj.shopWorkflow?.map((st, idx) => (
-                              <li key={idx}>{st}</li>
+                            {proj.shopWorkflow?.map((s, idx) => (
+                              <li key={idx}>{s}</li>
                             ))}
                           </ol>
                         </div>
                         <div className="bg-amber-950/20 border border-amber-500/30 rounded-xl p-3">
-                          <h4 className="text-xs font-bold text-amber-300 mb-1 flex items-center gap-1">
+                          <div className="text-xs font-bold text-amber-300 mb-1 flex items-center gap-1">
                             <Icon name="zap" className="w-3.5 h-3.5" />
-                            <span>33W Mecpow Laser & Jig Upgrade</span>
-                          </h4>
-                          <p className="text-xs text-stone-300 leading-relaxed">{proj.laserEnhancementTip}</p>
+                            <span>33W Laser & Jig Tip</span>
+                          </div>
+                          <p className="text-xs text-stone-300 leading-relaxed">
+                            {proj.laserEnhancementTip}
+                          </p>
                         </div>
                       </div>
                     </article>
                   );
                 })}
-              </div>
-            )}
 
-            {/* TAB 3: SAVED SHOP BUILD QUEUE */}
-            {activeTab === 'queue' && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
-                    JRG Shop Build Queue ({savedBuilds.length})
-                  </h2>
-                </div>
-
-                {savedBuilds.length === 0 ? (
-                  <div className="bg-stone-900 border border-stone-800 rounded-2xl p-8 text-center space-y-2">
-                    <p className="text-sm font-bold text-stone-200">Build Queue is Empty</p>
-                    <p className="text-xs text-stone-400">
-                      Tap "Queue" on any generated project idea to track cuts, glue-ups, and Facebook Marketplace listings.
+                {activeTab === 'queue' && savedBuilds.length === 0 && (
+                  <div className="bg-stone-900/60 border border-stone-800 rounded-2xl p-8 text-center">
+                    <p className="text-sm font-bold text-stone-300">Queue is Empty</p>
+                    <p className="text-xs text-stone-500 mt-1">
+                      Tap "Save" on any project card to track cuts and builds here.
                     </p>
                   </div>
-                ) : (
-                  savedBuilds.map((item) => (
-                    <div key={item.title} className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h3 className="text-base font-extrabold text-stone-100">{item.title}</h3>
-                          <p className="text-xs text-stone-400">{item.finishedDimensions} • ${item.suggestedPrice}</p>
-                        </div>
-                        <button
-                          onClick={() => toggleSaveBuild(item)}
-                          className="p-2 rounded-lg bg-stone-950 border border-stone-800 text-stone-400 hover:text-red-400"
-                        >
-                          <Icon name="trash" className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-800">
-                        <button
-                          onClick={() => cycleBuildStatus(item.title)}
-                          className="h-9 px-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-extrabold"
-                        >
-                          Status: {item.status || 'To Cut'} (Tap to Advance)
-                        </button>
-
-                        <button
-                          onClick={() => openListingModal(item)}
-                          className="h-9 px-3 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5"
-                        >
-                          <Icon name="share" className="w-3.5 h-3.5" />
-                          <span>FB Marketplace Post</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))
                 )}
               </div>
-            )}
+            </section>
           </main>
 
-          {/* BOTTOM IPHONE NAVIGATION BAR */}
-          <nav className="fixed bottom-0 inset-x-0 z-30 bg-stone-900/95 backdrop-blur-md border-t border-stone-800 safe-bottom">
-            <div className="max-w-5xl mx-auto px-4 pt-2 grid grid-cols-3 gap-2">
+          {/* ================================================================= */}
+          {/* MOBILE BOTTOM TAB BAR (THUMB-FRIENDLY ON IPHONE 16 PRO MAX)       */}
+          {/* ================================================================= */}
+          <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-stone-900/95 backdrop-blur-md border-t border-stone-800 safe-bottom">
+            <div className="grid grid-cols-3 gap-1 px-2 pt-1.5">
               <button
                 onClick={() => setActiveTab('scrap')}
-                className={`h-11 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition ${
-                  activeTab === 'scrap'
-                    ? 'bg-amber-500 text-stone-950'
-                    : 'text-stone-400 hover:text-stone-200'
+                className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${
+                  activeTab === 'scrap' ? 'text-amber-400 bg-amber-500/10' : 'text-stone-400'
                 }`}
               >
-                <Icon name="package" className="w-4 h-4" />
-                <span>Scrap Bin ({stats.pieces})</span>
+                <Icon name="package" className="w-5 h-5" />
+                <span>Scrap ({inventory.length})</span>
               </button>
 
               <button
                 onClick={() => setActiveTab('ideas')}
-                className={`h-11 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition ${
-                  activeTab === 'ideas'
-                    ? 'bg-amber-500 text-stone-950'
-                    : 'text-stone-400 hover:text-stone-200'
+                className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${
+                  activeTab === 'ideas' ? 'text-amber-400 bg-amber-500/10' : 'text-stone-400'
                 }`}
               >
-                <Icon name="sparkles" className="w-4 h-4" />
+                <Icon name="sparkles" className="w-5 h-5" />
                 <span>Ideas ({projects.length})</span>
               </button>
 
               <button
                 onClick={() => setActiveTab('queue')}
-                className={`h-11 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition ${
-                  activeTab === 'queue'
-                    ? 'bg-amber-500 text-stone-950'
-                    : 'text-stone-400 hover:text-stone-200'
+                className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${
+                  activeTab === 'queue' ? 'text-amber-400 bg-amber-500/10' : 'text-stone-400'
                 }`}
               >
-                <Icon name="bookmark" className="w-4 h-4" />
+                <Icon name="bookmark" className="w-5 h-5" />
                 <span>Queue ({savedBuilds.length})</span>
               </button>
             </div>
           </nav>
 
           {/* ================================================================= */}
-          {/* MODAL 1: HANDS-FREE LIVE WORKBENCH VISION & VOICE ASSISTANT       */}
+          {/* MODAL 1: HANDS-FREE WORKBENCH VISION & VOICE ASSISTANT            */}
           {/* ================================================================= */}
           {workbenchOpen && (
-            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-              <div className="bg-stone-900 border border-stone-700 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl my-auto">
+            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-stone-900 border border-stone-700 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
                 <div className="px-4 py-3 bg-stone-950 border-b border-stone-800 flex items-center justify-between">
-                  <span className="font-extrabold text-sm text-stone-100 flex items-center gap-2">
-                    <Icon name="video" className="w-4 h-4 text-emerald-400" />
-                    <span>Live Workbench Show & Tell</span>
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`w-2.5 h-2.5 rounded-full ${
+                        cameraActive || benchSnapshotPreview ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                      }`}
+                    />
+                    <span className="font-extrabold text-sm text-stone-100">
+                      Workbench Show & Tell
+                    </span>
+                  </div>
                   <button
-                    onClick={() => setWorkbenchOpen(false)}
+                    onClick={() => {
+                      stopWorkbenchCamera();
+                      setWorkbenchOpen(false);
+                    }}
                     className="p-1.5 rounded-lg bg-stone-800 text-stone-300"
                   >
                     <Icon name="x" className="w-4 h-4" />
                   </button>
                 </div>
 
-                <div className="p-4 space-y-3">
-                  {/* Prominent Google Sites / Iframe Escape Hatch Banner */}
+                <div className="p-4 space-y-3 max-h-[85vh] overflow-y-auto">
+                  {/* Google Sites Iframe Breakout Banner */}
                   {isEmbeddedIframe && (
-                    <div className="bg-amber-950/50 border border-amber-500/50 rounded-xl p-3 space-y-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h4 className="text-xs font-extrabold text-amber-300">
-                            Google Sites Embed Detected
-                          </h4>
-                          <p className="text-[11px] text-stone-300 leading-relaxed mt-0.5">
-                            iOS Safari blocks live camera feeds inside Google Sites frames. Open directly in Safari (your saved API key will carry over automatically):
-                          </p>
-                        </div>
+                    <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/50 space-y-2">
+                      <div className="text-xs font-extrabold text-amber-300">
+                        Google Sites Embed Detected
+                      </div>
+                      <p className="text-[11px] text-stone-200 leading-relaxed">
+                        iOS Safari blocks live camera streaming & browser mics inside Google Sites frames. Use <strong>Native Camera Snap</strong> & <strong>iOS Keyboard Mic</strong> below, or open full screen in Safari:
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
-                          type="button"
+                          onClick={openDirectSafariLink}
+                          className="flex-1 h-10 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow"
+                        >
+                          <Icon name="external" className="w-4 h-4" />
+                          <span>Open Full Screen in Safari</span>
+                        </button>
+                        <button
                           onClick={() => setEditingDirectUrl((v) => !v)}
-                          className="text-[10px] font-bold text-amber-400 underline shrink-0"
+                          className="h-10 px-2.5 rounded-xl bg-stone-800 border border-stone-700 text-stone-300 text-[11px] font-bold"
                         >
                           {editingDirectUrl ? 'Done' : 'Edit URL'}
                         </button>
                       </div>
-
                       {editingDirectUrl && (
                         <input
                           type="url"
-                          value={directGithubUrl}
-                          onChange={(e) => handleDirectUrlChange(e.target.value)}
-                          placeholder="https://your-username.github.io/scrap-studio/"
-                          className="w-full h-9 bg-stone-950 border border-amber-500/40 rounded-lg px-2.5 text-xs text-stone-100 font-mono"
+                          value={directAppUrl}
+                          onChange={(e) => setDirectAppUrl(e.target.value)}
+                          placeholder="https://jasonross-eng.github.io/..."
+                          className="w-full h-9 bg-stone-950 border border-stone-700 rounded-lg px-2.5 text-xs text-stone-100"
                         />
                       )}
-
-                      <a
-                        href={fullScreenSafariHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full h-11 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-stone-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg transition active:scale-[0.99]"
-                      >
-                        <Icon name="share" className="w-4 h-4" />
-                        <span>Open Full Screen in Safari for Camera Access</span>
-                      </a>
                     </div>
                   )}
 
-                  {/* Camera Viewport / Native Snapshot Fallback */}
+                  {/* Rear Camera Viewfinder or Native Photo Preview */}
                   <div className="relative aspect-video bg-stone-950 rounded-xl overflow-hidden border border-stone-800 flex items-center justify-center p-3">
                     <video
                       ref={videoRef}
-                      autoPlay
                       playsInline
                       muted
-                      className={`w-full h-full object-cover ${cameraActive ? 'block' : 'hidden'}`}
+                      className={`w-full h-full object-cover rounded-lg ${cameraActive ? 'block' : 'hidden'}`}
                     />
                     <canvas ref={canvasRef} className="hidden" />
 
                     {!cameraActive && benchSnapshotPreview && (
-                      <img
-                        src={benchSnapshotPreview}
-                        alt="Workbench Scrap Snapshot"
-                        className="w-full h-full object-cover rounded-lg"
-                      />
+                      <div className="relative w-full h-full">
+                        <img
+                          src={`data:image/jpeg;base64,${benchSnapshotPreview}`}
+                          alt="Captured workbench scrap"
+                          className="w-full h-full object-cover rounded-lg"
+                        />
+                        <button
+                          onClick={() => setBenchSnapshotPreview(null)}
+                          className="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-stone-950/85 border border-stone-700 text-xs font-bold text-stone-200"
+                        >
+                          Clear Photo
+                        </button>
+                      </div>
                     )}
 
                     {!cameraActive && !benchSnapshotPreview && (
                       <div className="flex flex-col items-center gap-2 text-center">
                         <div className="flex flex-wrap items-center justify-center gap-2">
-                          <button
-                            onClick={startWorkbenchCamera}
-                            className="h-10 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5"
-                          >
-                            <Icon name="camera" className="w-4 h-4" />
-                            <span>Enable Live Camera</span>
-                          </button>
+                          {!isEmbeddedIframe && (
+                            <button
+                              onClick={startWorkbenchCamera}
+                              className="h-10 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5"
+                            >
+                              <Icon name="camera" className="w-4 h-4" />
+                              <span>Enable Live Camera</span>
+                            </button>
+                          )}
 
                           <input
                             ref={benchNativeCamInputRef}
@@ -1980,21 +2086,27 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                           <button
                             type="button"
                             onClick={() => benchNativeCamInputRef.current?.click()}
-                            className="h-10 px-3.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-amber-300 font-bold text-xs flex items-center gap-1.5"
+                            className={
+                              isEmbeddedIframe
+                                ? 'h-12 px-5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-stone-950 font-extrabold text-sm flex items-center gap-2 shadow-lg transition active:scale-95'
+                                : 'h-10 px-3.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-amber-300 font-bold text-xs flex items-center gap-1.5'
+                            }
                           >
                             <Icon name="camera" className="w-4 h-4" />
                             <span>Native Camera Snap</span>
                           </button>
                         </div>
                         <p className="text-[11px] text-stone-400">
-                          Native Camera Snap works even inside Google Sites embeds
+                          {isEmbeddedIframe
+                            ? 'Opens your iPhone Camera directly (bypasses Google Sites restrictions)'
+                            : 'Native Camera Snap works as a high-res photo backup'}
                         </p>
                       </div>
                     )}
                   </div>
 
                   {/* Exact iOS Camera Error Diagnostics */}
-                  {cameraErrorMsg && (
+                  {!isEmbeddedIframe && cameraErrorMsg && (
                     <div className="p-2.5 rounded-xl bg-red-950/60 border border-red-800/80 text-red-200 text-[11px] leading-relaxed">
                       <strong className="text-red-400">iOS Camera Notice: </strong>
                       {cameraErrorMsg}
@@ -2002,10 +2114,12 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                   )}
 
                   {/* Conversation Log */}
-                  <div className="bg-stone-950 border border-stone-800 rounded-xl p-3 h-36 overflow-y-auto space-y-2">
+                  <div className="bg-stone-950 border border-stone-800 rounded-xl p-3 h-32 overflow-y-auto space-y-2">
                     {benchChat.length === 0 ? (
                       <p className="text-xs text-stone-500">
-                        Point your iPhone camera at your scrap pile (or use Native Camera Snap), then tap Speak or Analyze!
+                        {isEmbeddedIframe
+                          ? 'Snap a photo of your scrap pile above or dictate your offcuts below, then tap Analyze!'
+                          : 'Point your iPhone camera at your scrap pile (or use Native Camera Snap), then tap Speak or Analyze!'}
                       </p>
                     ) : (
                       benchChat.map((m, i) => (
@@ -2019,25 +2133,62 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                     )}
                   </div>
 
-                  {/* Voice & Quick Trigger Controls */}
+                  {/* Dictation Input Field */}
+                  <div className="space-y-1.5">
+                    {isEmbeddedIframe && (
+                      <p className="text-[11px] text-amber-300/90 font-medium">
+                        Tap the box below, then tap the microphone icon on your iPhone keyboard to dictate your scrap list.
+                      </p>
+                    )}
+                    <input
+                      ref={benchTextInputRef}
+                      type="text"
+                      value={benchPrompt}
+                      onChange={(e) => setBenchPrompt(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          askWorkbenchAssistant();
+                        }
+                      }}
+                      placeholder="Describe scraps or ask a build question..."
+                      className="w-full h-11 bg-stone-950 border border-stone-700 rounded-xl px-3.5 text-sm text-stone-100 placeholder-stone-500 focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  {/* Voice / Dictation & Analyze Controls */}
                   <div className="flex gap-2">
-                    <button
-                      onClick={toggleVoiceDictation}
-                      disabled={isAnalyzingBench}
-                      className={`h-11 px-3.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0 ${
-                        isListening
-                          ? 'bg-red-600 text-white animate-pulse'
-                          : 'bg-stone-800 border border-stone-700 text-stone-100'
-                      }`}
-                    >
-                      <Icon name="mic" className="w-4 h-4" />
-                      <span>{isListening ? 'Listening...' : 'Speak'}</span>
-                    </button>
+                    {isEmbeddedIframe ? (
+                      <button
+                        type="button"
+                        onClick={focusIosKeyboardDictation}
+                        disabled={isAnalyzingBench}
+                        className="h-11 px-3.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-500/40 text-amber-300 font-bold text-xs flex items-center gap-1.5 shrink-0 transition active:scale-95"
+                      >
+                        <Icon name="mic" className="w-4 h-4" />
+                        <span>Tap to Dictate (iOS Mic)</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={toggleVoiceDictation}
+                        disabled={isAnalyzingBench}
+                        className={`h-11 px-3.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0 ${
+                          isListening
+                            ? 'bg-red-600 text-white animate-pulse'
+                            : 'bg-stone-800 border border-stone-700 text-stone-100'
+                        }`}
+                      >
+                        <Icon name="mic" className="w-4 h-4" />
+                        <span>{isListening ? 'Listening...' : 'Speak'}</span>
+                      </button>
+                    )}
 
                     <button
+                      type="button"
                       onClick={() => askWorkbenchAssistant()}
                       disabled={isAnalyzingBench}
-                      className="flex-1 h-11 px-4 rounded-xl bg-amber-500 text-stone-950 font-extrabold text-xs flex items-center justify-center gap-1.5"
+                      className="flex-1 h-11 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
                     >
                       {isAnalyzingBench ? (
                         <>
@@ -2047,7 +2198,7 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                       ) : (
                         <>
                           <Icon name="sparkles" className="w-4 h-4" />
-                          <span>Analyze What I'm Showing</span>
+                          <span>Analyze Bench</span>
                         </>
                       )}
                     </button>
