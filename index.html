@@ -606,9 +606,55 @@
       const [isAnalyzingBench, setIsAnalyzingBench] = useState(false);
       const [benchPrompt, setBenchPrompt] = useState('');
       const [benchChat, setBenchChat] = useState([]);
+      const [cameraErrorMsg, setCameraErrorMsg] = useState('');
+      const [benchSnapshotPreview, setBenchSnapshotPreview] = useState(null);
       const videoRef = useRef(null);
       const canvasRef = useRef(null);
       const streamRef = useRef(null);
+      const benchNativeCamInputRef = useRef(null);
+
+      // Iframe / Google Sites Sandbox Detection & Direct GitHub Pages URL Resolver
+      const isEmbeddedIframe = useMemo(() => {
+        try {
+          return window.self !== window.top;
+        } catch (e) {
+          return true;
+        }
+      }, []);
+
+      const [directGithubUrl, setDirectGithubUrl] = useState(() => {
+        try {
+          const saved = localStorage.getItem('jrg_direct_github_url');
+          if (saved && saved.startsWith('http')) return saved;
+        } catch (e) {}
+        try {
+          if (window.location.href && window.location.href.includes('github.io')) {
+            return window.location.href.split('?')[0].split('#')[0];
+          }
+          if (document.referrer && document.referrer.includes('github.io')) {
+            return document.referrer.split('?')[0].split('#')[0];
+          }
+        } catch (e) {}
+        return window.location.href && window.location.href.startsWith('http')
+          ? window.location.href.split('?')[0].split('#')[0]
+          : 'https://jasonross-eng.github.io/scrap-studio/';
+      });
+
+      const [editingDirectUrl, setEditingDirectUrl] = useState(false);
+
+      const handleDirectUrlChange = (val) => {
+        setDirectGithubUrl(val);
+        try {
+          localStorage.setItem('jrg_direct_github_url', val);
+        } catch (e) {}
+      };
+
+      const fullScreenSafariHref = useMemo(() => {
+        const base = (directGithubUrl || '').trim() || window.location.href.split('?')[0];
+        if (!apiKey) return base;
+        const sep = base.includes('?') ? '&' : '?';
+        return `${base}${sep}key=${encodeURIComponent(apiKey)}`;
+      }, [directGithubUrl, apiKey]);
 
       // Project Ideation State
       const [focusMode, setFocusMode] = useState('all');
@@ -803,6 +849,23 @@ Estimate:
       // HANDS-FREE WORKBENCH VISION & VOICE ASSISTANT (iOS SAFARI OPTIMIZED)
       // -----------------------------------------------------------------------
       const startWorkbenchCamera = async () => {
+        setCameraErrorMsg('');
+        setBenchSnapshotPreview(null);
+
+        if (isEmbeddedIframe) {
+          setCameraErrorMsg(
+            'Blocked by Google Sites iframe sandbox: iOS Safari disables live getUserMedia camera feeds inside embedded frames. Tap "Open Full Screen in Safari" above or use Native Camera Snap below.'
+          );
+          return;
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setCameraErrorMsg(
+            'Camera API unavailable (requires HTTPS in Safari). Use "Open Full Screen in Safari" or Native Camera Snap below.'
+          );
+          return;
+        }
+
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
@@ -814,7 +877,9 @@ Estimate:
           }
           setCameraActive(true);
         } catch (err) {
-          notify('Camera permission denied or unavailable.');
+          const errDetail = err && err.name ? `${err.name}: ${err.message}` : 'Camera permission denied or restricted by iOS.';
+          setCameraErrorMsg(errDetail);
+          notify('Live camera blocked — use Full Screen Safari or Native Snap.');
         }
       };
 
@@ -827,7 +892,10 @@ Estimate:
       };
 
       useEffect(() => {
-        if (!workbenchOpen) stopWorkbenchCamera();
+        if (!workbenchOpen) {
+          stopWorkbenchCamera();
+          setCameraErrorMsg('');
+        }
       }, [workbenchOpen]);
 
       const speakText = (text) => {
@@ -839,7 +907,24 @@ Estimate:
         }
       };
 
-      const askWorkbenchAssistant = async (spokenOrTypedQuestion) => {
+      const handleBenchNativePhotoSnap = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          setBenchSnapshotPreview(dataUrl);
+          setCameraErrorMsg('');
+          askWorkbenchAssistant(
+            'Identify the wood species and sizes in this workbench photo and suggest profitable JRG Custom Builds projects.',
+            dataUrl
+          );
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      };
+
+      const askWorkbenchAssistant = async (spokenOrTypedQuestion, overrideImageDataUrl = null) => {
         const question = (spokenOrTypedQuestion || benchPrompt || 'What scraps do you see on my bench and what profitable builds can I make with them?').trim();
         if (!apiKey) {
           setShowSettings(true);
@@ -858,8 +943,15 @@ Estimate:
             }
           ];
 
-          // Capture live video frame if rear camera is running
-          if (cameraActive && videoRef.current && canvasRef.current && videoRef.current.videoWidth > 0) {
+          // Attach native camera snapshot if provided
+          if (overrideImageDataUrl) {
+            const snapB64 = overrideImageDataUrl.split(',')[1];
+            parts.push({ inlineData: { mimeType: 'image/jpeg', data: snapB64 } });
+          } else if (benchSnapshotPreview) {
+            const snapB64 = benchSnapshotPreview.split(',')[1];
+            parts.push({ inlineData: { mimeType: 'image/jpeg', data: snapB64 } });
+          } else if (cameraActive && videoRef.current && canvasRef.current && videoRef.current.videoWidth > 0) {
+            // Capture live video frame if rear camera is running
             const v = videoRef.current;
             const c = canvasRef.current;
             c.width = 640;
@@ -1135,6 +1227,25 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
 
           {/* Top App Header */}
           <header className="sticky top-0 z-30 bg-stone-900/95 backdrop-blur-md border-b border-stone-800">
+            {/* Subtle Embedded Iframe Alert Bar for Google Sites */}
+            {isEmbeddedIframe && (
+              <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-1.5">
+                <div className="max-w-5xl mx-auto flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-amber-300 font-semibold truncate">
+                    Embedded View: Live iPhone camera requires full Safari
+                  </span>
+                  <a
+                    href={fullScreenSafariHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2.5 py-0.5 rounded-md bg-amber-500 text-stone-950 font-extrabold shrink-0 hover:bg-amber-400 transition"
+                  >
+                    Open Full Screen ↗
+                  </a>
+                </div>
+              </div>
+            )}
+
             <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center shrink-0 shadow-lg">
@@ -1769,8 +1880,8 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
           {/* MODAL 1: HANDS-FREE LIVE WORKBENCH VISION & VOICE ASSISTANT       */}
           {/* ================================================================= */}
           {workbenchOpen && (
-            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-stone-900 border border-stone-700 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+              <div className="bg-stone-900 border border-stone-700 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl my-auto">
                 <div className="px-4 py-3 bg-stone-950 border-b border-stone-800 flex items-center justify-between">
                   <span className="font-extrabold text-sm text-stone-100 flex items-center gap-2">
                     <Icon name="video" className="w-4 h-4 text-emerald-400" />
@@ -1785,7 +1896,51 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                 </div>
 
                 <div className="p-4 space-y-3">
-                  <div className="relative aspect-video bg-stone-950 rounded-xl overflow-hidden border border-stone-800 flex items-center justify-center">
+                  {/* Prominent Google Sites / Iframe Escape Hatch Banner */}
+                  {isEmbeddedIframe && (
+                    <div className="bg-amber-950/50 border border-amber-500/50 rounded-xl p-3 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h4 className="text-xs font-extrabold text-amber-300">
+                            Google Sites Embed Detected
+                          </h4>
+                          <p className="text-[11px] text-stone-300 leading-relaxed mt-0.5">
+                            iOS Safari blocks live camera feeds inside Google Sites frames. Open directly in Safari (your saved API key will carry over automatically):
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setEditingDirectUrl((v) => !v)}
+                          className="text-[10px] font-bold text-amber-400 underline shrink-0"
+                        >
+                          {editingDirectUrl ? 'Done' : 'Edit URL'}
+                        </button>
+                      </div>
+
+                      {editingDirectUrl && (
+                        <input
+                          type="url"
+                          value={directGithubUrl}
+                          onChange={(e) => handleDirectUrlChange(e.target.value)}
+                          placeholder="https://your-username.github.io/scrap-studio/"
+                          className="w-full h-9 bg-stone-950 border border-amber-500/40 rounded-lg px-2.5 text-xs text-stone-100 font-mono"
+                        />
+                      )}
+
+                      <a
+                        href={fullScreenSafariHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full h-11 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-stone-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg transition active:scale-[0.99]"
+                      >
+                        <Icon name="share" className="w-4 h-4" />
+                        <span>Open Full Screen in Safari for Camera Access</span>
+                      </a>
+                    </div>
+                  )}
+
+                  {/* Camera Viewport / Native Snapshot Fallback */}
+                  <div className="relative aspect-video bg-stone-950 rounded-xl overflow-hidden border border-stone-800 flex items-center justify-center p-3">
                     <video
                       ref={videoRef}
                       autoPlay
@@ -1794,22 +1949,63 @@ Include catchy title, clean bullet points, custom engraving callout, and Pickeri
                       className={`w-full h-full object-cover ${cameraActive ? 'block' : 'hidden'}`}
                     />
                     <canvas ref={canvasRef} className="hidden" />
-                    {!cameraActive && (
-                      <button
-                        onClick={startWorkbenchCamera}
-                        className="h-11 px-4 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center gap-2"
-                      >
-                        <Icon name="camera" className="w-4 h-4" />
-                        <span>Enable Rear Camera</span>
-                      </button>
+
+                    {!cameraActive && benchSnapshotPreview && (
+                      <img
+                        src={benchSnapshotPreview}
+                        alt="Workbench Scrap Snapshot"
+                        className="w-full h-full object-cover rounded-lg"
+                      />
+                    )}
+
+                    {!cameraActive && !benchSnapshotPreview && (
+                      <div className="flex flex-col items-center gap-2 text-center">
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <button
+                            onClick={startWorkbenchCamera}
+                            className="h-10 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5"
+                          >
+                            <Icon name="camera" className="w-4 h-4" />
+                            <span>Enable Live Camera</span>
+                          </button>
+
+                          <input
+                            ref={benchNativeCamInputRef}
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            onChange={handleBenchNativePhotoSnap}
+                            className="hidden"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => benchNativeCamInputRef.current?.click()}
+                            className="h-10 px-3.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-amber-300 font-bold text-xs flex items-center gap-1.5"
+                          >
+                            <Icon name="camera" className="w-4 h-4" />
+                            <span>Native Camera Snap</span>
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-stone-400">
+                          Native Camera Snap works even inside Google Sites embeds
+                        </p>
+                      </div>
                     )}
                   </div>
+
+                  {/* Exact iOS Camera Error Diagnostics */}
+                  {cameraErrorMsg && (
+                    <div className="p-2.5 rounded-xl bg-red-950/60 border border-red-800/80 text-red-200 text-[11px] leading-relaxed">
+                      <strong className="text-red-400">iOS Camera Notice: </strong>
+                      {cameraErrorMsg}
+                    </div>
+                  )}
 
                   {/* Conversation Log */}
                   <div className="bg-stone-950 border border-stone-800 rounded-xl p-3 h-36 overflow-y-auto space-y-2">
                     {benchChat.length === 0 ? (
                       <p className="text-xs text-stone-500">
-                        Point your iPhone camera at your scrap pile, then tap Speak or Analyze Bench!
+                        Point your iPhone camera at your scrap pile (or use Native Camera Snap), then tap Speak or Analyze!
                       </p>
                     ) : (
                       benchChat.map((m, i) => (
