@@ -1,0 +1,1924 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Scrap Studio" />
+  <meta name="theme-color" content="#0c0a09" />
+  <title>Scrap-to-Profit Studio | JRG Custom Builds</title>
+
+  <!-- Inline SVG App Icon for iPhone Home Screen -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%23b45309'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='%231c1917'/%3E%3Crect x='14' y='14' width='152' height='152' rx='30' fill='url(%23g)'/%3E%3Cpath d='M52 126L114 64M96 46L134 84L118 100L80 62Z' stroke='%231c1917' stroke-width='14' stroke-linecap='round' stroke-linejoin='round' fill='%231c1917'/%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- React & ReactDOM UMD + Babel Standalone -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* Safe-area padding for iPhone notch and Home Indicator */
+    body {
+      background-color: #0c0a09;
+      color: #f5f5f4;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(env(safe-area-inset-bottom) + 5rem);
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .safe-bottom {
+      padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
+    }
+    /* Hide scrollbars cleanly on horizontal chip bars */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-500 selection:text-stone-950">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    // =========================================================================
+    // 1. INLINE SVG ICON SET (ZERO EXTERNAL ICON DEPENDENCY FAILURES)
+    // =========================================================================
+    const Icon = ({ name, className = "w-4 h-4" }) => {
+      const icons = {
+        hammer: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m15 12-8.5 8.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L12 9" />
+            <path d="M17.64 15 22 10.64" />
+            <path d="m20.91 11.7-1.25-1.25c-.6-.6-.93-1.4-.93-2.25v-.86L16.01 4.6a5.56 5.56 0 0 0-3.94-1.64H9l.92.82A6.18 6.18 0 0 1 12 8.4v1.56l2 2h2.47l2.26 1.91" />
+          </svg>
+        ),
+        key: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="7.5" cy="15.5" r="5.5" />
+            <path d="m21 2-9.6 9.6" />
+            <path d="m15.5 7.5 3 3L22 7l-3-3" />
+          </svg>
+        ),
+        camera: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+            <circle cx="12" cy="13" r="3" />
+          </svg>
+        ),
+        video: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+            <rect x="2" y="6" width="14" height="12" rx="2" />
+          </svg>
+        ),
+        mic: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" x2="12" y1="19" y2="22" />
+          </svg>
+        ),
+        sparkles: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+          </svg>
+        ),
+        plus: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        ),
+        trash: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 6h18" />
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+          </svg>
+        ),
+        scissors: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="6" cy="6" r="3" />
+            <circle cx="6" cy="18" r="3" />
+            <line x1="20" y1="4" x2="8.12" y2="15.88" />
+            <line x1="14.47" y1="14.48" x2="20" y2="20" />
+            <line x1="8.12" y1="8.12" x2="12" y2="12" />
+          </svg>
+        ),
+        zap: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          </svg>
+        ),
+        bookmark: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+          </svg>
+        ),
+        share: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+            <polyline points="16 6 12 2 8 6" />
+            <line x1="12" y1="2" x2="12" y2="15" />
+          </svg>
+        ),
+        copy: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+          </svg>
+        ),
+        check: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        ),
+        x: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        ),
+        package: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m7.5 4.27 9 5.15" />
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+            <path d="m3.3 7 8.7 5 8.7-5" />
+            <path d="M12 22V12" />
+          </svg>
+        ),
+        refresh: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+            <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+            <path d="M8 16H3v5" />
+          </svg>
+        ),
+        dollar: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="1" x2="12" y2="23" />
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          </svg>
+        ),
+        clock: (
+          <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+        )
+      };
+      return icons[name] || null;
+    };
+
+    // =========================================================================
+    // 2. CONSTANTS, PRESETS & TRIPLE-REDUNDANT API KEY PERSISTENCE
+    // =========================================================================
+    const API_STORAGE_KEY = 'jrg_scrap_gemini_key';
+
+    function getSavedApiKey() {
+      // 1. Check URL query parameter (?key=AIza...) and clean URL
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlKey = params.get('key');
+        if (urlKey && urlKey.trim().length > 10) {
+          saveApiKeyEverywhere(urlKey.trim());
+          window.history.replaceState({}, document.title, window.location.pathname);
+          return urlKey.trim();
+        }
+      } catch (e) {}
+
+      // 2. Check localStorage
+      try {
+        const lsKey = localStorage.getItem(API_STORAGE_KEY);
+        if (lsKey && lsKey.trim()) return lsKey.trim();
+      } catch (e) {}
+
+      // 3. Check 1-year cookie fallback (survives iOS PWA storage isolation)
+      try {
+        const match = document.cookie.match(new RegExp('(^| )' + API_STORAGE_KEY + '=([^;]+)'));
+        if (match && match[2]) return decodeURIComponent(match[2]).trim();
+      } catch (e) {}
+
+      return '';
+    }
+
+    function saveApiKeyEverywhere(key) {
+      const clean = (key || '').trim();
+      try {
+        if (clean) localStorage.setItem(API_STORAGE_KEY, clean);
+        else localStorage.removeItem(API_STORAGE_KEY);
+      } catch (e) {}
+
+      try {
+        if (clean) {
+          const expires = new Date(Date.now() + 365 * 864e5).toUTCString();
+          document.cookie = `${API_STORAGE_KEY}=${encodeURIComponent(clean)}; expires=${expires}; path=/; SameSite=Lax`;
+        } else {
+          document.cookie = `${API_STORAGE_KEY}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+        }
+      } catch (e) {}
+    }
+
+    const WOOD_SPECIES = [
+      'Pine',
+      'Cedar',
+      'African Padauk',
+      'Baltic Birch',
+      'Oak',
+      'Walnut',
+      'Maple',
+      'Plywood / MDF'
+    ];
+
+    const THICKNESS_OPTIONS = [
+      { label: '1/4" (0.25")', value: 0.25 },
+      { label: '1/2" (0.50")', value: 0.5 },
+      { label: '3/4" / 1x (0.75")', value: 0.75 },
+      { label: '1.5" / 2x (1.50")', value: 1.5 },
+      { label: '3.5" / 4x4 (3.50")', value: 3.5 }
+    ];
+
+    const FOCUS_MODES = [
+      { id: 'all', label: 'All Profitable', icon: 'sparkles' },
+      { id: 'zero-waste', label: 'Zero-Waste', icon: 'package' },
+      { id: 'quick-batch', label: 'Quick Batch (<1h)', icon: 'clock' },
+      { id: 'laser-hybrid', label: '33W Laser Hybrid', icon: 'zap' },
+      { id: 'seasonal', label: 'Seasonal / Gift', icon: 'dollar' }
+    ];
+
+    const QUEUE_STATUSES = ['To Cut', 'Gluing / Sanding', '33W Laser / Finish', 'Listed on FB'];
+
+    const SAMPLE_PRESETS = {
+      flagOffcuts: {
+        name: 'Flag Stripe & Plywood Drops',
+        items: [
+          { id: 'f1', species: 'Pine', qty: 8, thickness: 0.75, width: 1.5, length: 26 },
+          { id: 'f2', species: 'Pine', qty: 4, thickness: 0.75, width: 5.5, length: 18 },
+          { id: 'f3', species: 'African Padauk', qty: 2, thickness: 0.75, width: 2.5, length: 16 },
+          { id: 'f4', species: 'Baltic Birch', qty: 3, thickness: 0.25, width: 13, length: 13 }
+        ]
+      },
+      cedarHardwood: {
+        name: 'Cedar & Hardwood Mix',
+        items: [
+          { id: 'c1', species: 'Cedar', qty: 4, thickness: 1.5, width: 3.5, length: 24 },
+          { id: 'c2', species: 'Walnut', qty: 2, thickness: 0.75, width: 4.5, length: 15 },
+          { id: 'c3', species: 'Maple', qty: 2, thickness: 0.75, width: 3.0, length: 14 },
+          { id: 'c4', species: 'Cedar', qty: 5, thickness: 0.75, width: 5.5, length: 11 }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 3. GEMINI REST API HELPER WITH RETRIES + SMART OFFLINE FALLBACK
+    // =========================================================================
+    async function callGemini({ apiKey, parts, responseSchema = null }) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const body = {
+        contents: [{ role: 'user', parts }]
+      };
+      if (responseSchema) {
+        body.generationConfig = {
+          responseMimeType: 'application/json',
+          responseSchema
+        };
+      }
+
+      let delay = 900;
+      for (let attempt = 0; attempt <= 3; attempt++) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error('Empty response from Gemini.');
+          return text;
+        }
+        if ((res.status === 429 || res.status >= 500) && attempt < 3) {
+          await new Promise((r) => setTimeout(r, delay));
+          delay *= 2;
+          continue;
+        }
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `Gemini API error (${res.status})`);
+      }
+    }
+
+    // Smart local generator if user tests app before entering a Gemini API key
+    function buildOfflineSmartIdeas(inventory) {
+      const primary = inventory[0] || { species: 'Pine', width: 5.5, length: 24, thickness: 0.75, qty: 2 };
+      const pLen = Math.min(Number(primary.length) || 18, 24);
+      const pWid = Number(primary.width) || 3.5;
+
+      return [
+        {
+          id: `offline_1_${Date.now()}`,
+          title: '17"×9.5" Desktop Rustic American Flag',
+          category: 'Patriotic / Best Seller',
+          scrapMatchSummary: `${primary.species} offcuts ripped to 0.73" stripes`,
+          wastePercent: 8,
+          finishedDimensions: '17" W × 9.5" H × 0.75" D',
+          suggestedPrice: 45,
+          consumablesCost: 5,
+          buildTimeMinutes: 55,
+          hourlyProfitRate: 44,
+          cutList: [
+            { partName: 'Short Stripes (7)', qty: 7, width: 0.73, length: 10.5, sourceScrap: `${primary.species} stock` },
+            { partName: 'Long Stripes (6)', qty: 6, width: 0.73, length: 17, sourceScrap: `${primary.species} stock` },
+            { partName: 'Rear Cleat Strips', qty: 2, width: 1.25, length: 8.5, sourceScrap: 'Any 3/4" offcut' }
+          ],
+          shopWorkflow: [
+            'Rip offcut boards on FLEX 10" table saw into 0.73" uniform strips.',
+            'Crosscut 7 short stripes (10.5") and 6 long stripes (17") on miter saw.',
+            'Torch grain lightly, stain red stripes & blue union, seal with Zinsser SealCoat.',
+            'Engrave 50-star union on Mecpow X5 Pro 33W laser using corner L-jig and brad-nail cleats.'
+          ],
+          laserEnhancementTip: 'Use your 600×600mm Mecpow 33W laser with a 1/4" Baltic birch corner alignment jig to engrave crisp 50-star unions or custom family names/badge numbers in 4 minutes.',
+          cutLayout: {
+            stockLabel: `${pWid}" × ${pLen}" ${primary.species} Board`,
+            stockWidth: pWid,
+            stockLength: pLen,
+            parts: [
+              { name: 'Long Stripe', qty: 2, width: 0.73, length: Math.min(17, pLen) },
+              { name: 'Short Stripe', qty: 3, width: 0.73, length: Math.min(10.5, pLen) }
+            ]
+          }
+        },
+        {
+          id: `offline_2_${Date.now()}`,
+          title: 'Tiered Military & First Responder Coin Rack',
+          category: 'Challenge Coin Display',
+          scrapMatchSummary: `${primary.species} & contrasting hardwood strips`,
+          wastePercent: 6,
+          finishedDimensions: '14" W × 5.5" D × 3.25" H',
+          suggestedPrice: 40,
+          consumablesCost: 4,
+          buildTimeMinutes: 45,
+          hourlyProfitRate: 48,
+          cutList: [
+            { partName: 'Tiered Base Slats', qty: 3, width: 1.75, length: 14, sourceScrap: `${primary.species} offcut` },
+            { partName: 'Angled Side Risers', qty: 2, width: 2.0, length: 5.5, sourceScrap: 'Hardwood/Pine drop' }
+          ],
+          shopWorkflow: [
+            'Cut 3 base slats to 14" length and mill 1/4" wide × 3/16" deep coin grooves on table saw or FLEX trim router.',
+            'Cut stepped riser wedges at 15° on miter saw and glue/pin-nail tiers together.',
+            'Sand to 180 grit, stain, and topcoat with satin polyurethane.'
+          ],
+          laserEnhancementTip: 'Engrave branch emblems, Thin Blue/Red Line flags, or custom rank/nameplate text along the front bevel on your 33W laser.',
+          cutLayout: {
+            stockLabel: `${pWid}" × ${pLen}" Scrap Stock`,
+            stockWidth: pWid,
+            stockLength: pLen,
+            parts: [
+              { name: 'Coin Slat', qty: 3, width: 1.5, length: Math.min(14, pLen) }
+            ]
+          }
+        }
+      ];
+    }
+
+    // =========================================================================
+    // 4. 2D VISUAL SCRAP CUT & KERF NESTING SVG COMPONENT
+    // =========================================================================
+    const CutLayoutDiagram = ({ cutLayout }) => {
+      const boardLength = Math.max(4, Number(cutLayout?.stockLength) || 24);
+      const boardWidth = Math.max(1.5, Number(cutLayout?.stockWidth) || 5.5);
+      const parts = Array.isArray(cutLayout?.parts) ? cutLayout.parts : [];
+      const kerf = 0.125; // 1/8" FLEX 10-inch table saw kerf
+
+      const packedParts = useMemo(() => {
+        let cursorX = 0;
+        let cursorY = 0;
+        let rowMaxH = 0;
+        const placed = [];
+        const colors = [
+          { fill: '#f59e0b', stroke: '#fef3c7', text: '#1c1917' },
+          { fill: '#ea580c', stroke: '#ffedd5', text: '#ffffff' },
+          { fill: '#10b981', stroke: '#d1fae5', text: '#064e3b' },
+          { fill: '#3b82f6', stroke: '#dbeafe', text: '#1e3a8a' }
+        ];
+
+        parts.forEach((pt, idx) => {
+          const qty = Math.max(1, Number(pt.qty) || 1);
+          const pLen = Number(pt.length) || 4;
+          const pWid = Number(pt.width) || 1;
+          const color = colors[idx % colors.length];
+
+          for (let q = 0; q < qty; q++) {
+            if (cursorX + pLen > boardLength + 0.02) {
+              cursorX = 0;
+              cursorY += rowMaxH + kerf;
+              rowMaxH = 0;
+            }
+            const fits = cursorX + pLen <= boardLength + 0.05 && cursorY + pWid <= boardWidth + 0.05;
+            placed.push({
+              label: `${pt.name || 'Part'} (${pWid}"×${pLen}")`,
+              shortLabel: `${pWid}"×${pLen}"`,
+              x: cursorX,
+              y: cursorY,
+              w: pLen,
+              h: pWid,
+              color,
+              fits
+            });
+            cursorX += pLen + kerf;
+            rowMaxH = Math.max(rowMaxH, pWid);
+          }
+        });
+        return placed;
+      }, [parts, boardLength, boardWidth]);
+
+      const svgW = 500;
+      const pad = 26;
+      const innerW = svgW - pad * 2;
+      const scaleX = innerW / boardLength;
+      const innerH = Math.max(68, Math.min(180, boardWidth * scaleX));
+      const scaleY = innerH / boardWidth;
+      const svgH = innerH + pad * 2;
+
+      return (
+        <div className="bg-stone-950 border border-stone-800 rounded-xl p-3 mt-3">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2 text-[11px]">
+            <span className="font-bold text-amber-400 flex items-center gap-1.5">
+              <Icon name="scissors" className="w-3.5 h-3.5" />
+              <span>2D Kerf Cut Layout ({cutLayout?.stockLabel || `${boardWidth}"×${boardLength}"`})</span>
+            </span>
+            <span className="text-stone-400 font-mono">1/8" Kerf • {boardWidth}"W × {boardLength}"L</span>
+          </div>
+
+          <div className="w-full overflow-hidden rounded-lg bg-stone-900 border border-stone-800">
+            <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-auto block">
+              <defs>
+                <pattern id="woodgrain" width="40" height="12" patternUnits="userSpaceOnUse">
+                  <rect width="40" height="12" fill="#452715" />
+                  <path d="M0 3 Q 10 1, 20 3 T 40 3 M0 9 Q 15 11, 30 9 T 40 9" stroke="#5c351e" strokeWidth="1" fill="none" />
+                </pattern>
+              </defs>
+
+              <rect x={pad} y={pad} width={innerW} height={innerH} rx="4" fill="url(#woodgrain)" stroke="#92400e" strokeWidth="2" />
+
+              <text x={pad + innerW / 2} y={pad - 8} textAnchor="middle" fill="#d6d3d1" fontSize="11" fontFamily="monospace">
+                {boardLength}" Length
+              </text>
+              <text
+                x={pad - 8}
+                y={pad + innerH / 2}
+                textAnchor="middle"
+                fill="#d6d3d1"
+                fontSize="11"
+                fontFamily="monospace"
+                transform={`rotate(-90, ${pad - 8}, ${pad + innerH / 2})`}
+              >
+                {boardWidth}" W
+              </text>
+
+              {packedParts.map((p, idx) => {
+                const rx = pad + p.x * scaleX;
+                const ry = pad + p.y * scaleY;
+                const rw = Math.max(4, p.w * scaleX);
+                const rh = Math.max(12, p.h * scaleY);
+                return (
+                  <g key={idx}>
+                    <rect
+                      x={rx}
+                      y={ry}
+                      width={rw}
+                      height={rh}
+                      rx="2"
+                      fill={p.fits ? p.color.fill : '#ef4444'}
+                      fillOpacity="0.92"
+                      stroke={p.color.stroke}
+                      strokeWidth="1.4"
+                    />
+                    {rw > 32 && rh > 13 && (
+                      <text
+                        x={rx + rw / 2}
+                        y={ry + rh / 2 + 3.5}
+                        textAnchor="middle"
+                        fill={p.fits ? p.color.text : '#ffffff'}
+                        fontSize="9.5"
+                        fontWeight="bold"
+                        fontFamily="sans-serif"
+                      >
+                        {rw > 85 ? p.label : p.shortLabel}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+        </div>
+      );
+    };
+
+    // =========================================================================
+    // 5. MAIN APPLICATION COMPONENT
+    // =========================================================================
+    function App() {
+      // API Key State
+      const [apiKey, setApiKey] = useState(() => getSavedApiKey());
+      const [keyInput, setKeyInput] = useState(() => getSavedApiKey());
+      const [showSettings, setShowSettings] = useState(() => !getSavedApiKey());
+      const [testingKey, setTestingKey] = useState(false);
+      const [keyTestStatus, setKeyTestStatus] = useState('');
+
+      // Active Mobile/Desktop Tab: 'scrap' | 'ideas' | 'queue'
+      const [activeTab, setActiveTab] = useState('scrap');
+
+      // Scrap Inventory State (persisted in localStorage)
+      const [inventory, setInventory] = useState(() => {
+        try {
+          const saved = localStorage.getItem('jrg_scrap_inventory_v2');
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          }
+        } catch (e) {}
+        return SAMPLE_PRESETS.flagOffcuts.items;
+      });
+
+      // Saved Build Queue State
+      const [savedBuilds, setSavedBuilds] = useState(() => {
+        try {
+          const saved = localStorage.getItem('jrg_saved_builds_v2');
+          return saved ? JSON.parse(saved) : [];
+        } catch (e) {
+          return [];
+        }
+      });
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('jrg_scrap_inventory_v2', JSON.stringify(inventory));
+        } catch (e) {}
+      }, [inventory]);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('jrg_saved_builds_v2', JSON.stringify(savedBuilds));
+        } catch (e) {}
+      }, [savedBuilds]);
+
+      // Manual Scrap Entry State
+      const [species, setSpecies] = useState('Pine');
+      const [qty, setQty] = useState(2);
+      const [thickness, setThickness] = useState(0.75);
+      const [width, setWidth] = useState(3.5);
+      const [length, setLength] = useState(18);
+
+      // AI Photo Scanner State
+      const [isScanningPhoto, setIsScanningPhoto] = useState(false);
+      const [scannedCandidates, setScannedCandidates] = useState([]);
+      const [scanError, setScanError] = useState('');
+      const fileInputRef = useRef(null);
+
+      // Hands-Free Workbench Vision & Voice Assistant State (iOS Safari Compatible)
+      const [workbenchOpen, setWorkbenchOpen] = useState(false);
+      const [cameraActive, setCameraActive] = useState(false);
+      const [isListening, setIsListening] = useState(false);
+      const [isAnalyzingBench, setIsAnalyzingBench] = useState(false);
+      const [benchPrompt, setBenchPrompt] = useState('');
+      const [benchChat, setBenchChat] = useState([]);
+      const videoRef = useRef(null);
+      const canvasRef = useRef(null);
+      const streamRef = useRef(null);
+
+      // Project Ideation State
+      const [focusMode, setFocusMode] = useState('all');
+      const [customNote, setCustomNote] = useState('');
+      const [isGenerating, setIsGenerating] = useState(false);
+      const [projects, setProjects] = useState([]);
+      const [genError, setGenError] = useState('');
+
+      // FB Marketplace Modal State
+      const [listingProject, setListingProject] = useState(null);
+      const [listingText, setListingText] = useState('');
+      const [isDraftingListing, setIsDraftingListing] = useState(false);
+      const [copiedListing, setCopiedListing] = useState(false);
+
+      // Toast Notification
+      const [toast, setToast] = useState('');
+      const notify = (msg) => {
+        setToast(msg);
+        setTimeout(() => setToast(''), 3000);
+      };
+
+      // -----------------------------------------------------------------------
+      // API KEY SAVE & VERIFY
+      // -----------------------------------------------------------------------
+      const handleSaveApiKey = (e) => {
+        e.preventDefault();
+        saveApiKeyEverywhere(keyInput);
+        setApiKey(keyInput.trim());
+        setKeyTestStatus('');
+        notify(keyInput.trim() ? 'Gemini API Key saved to iPhone!' : 'API Key cleared');
+        if (keyInput.trim()) setShowSettings(false);
+      };
+
+      const handleTestApiKey = async () => {
+        const keyToTest = keyInput.trim();
+        if (!keyToTest) {
+          setKeyTestStatus('Enter a Gemini API key first.');
+          return;
+        }
+        setTestingKey(true);
+        setKeyTestStatus('');
+        try {
+          const reply = await callGemini({
+            apiKey: keyToTest,
+            parts: [{ text: 'Reply with exactly: Ready for JRG Custom Builds!' }]
+          });
+          saveApiKeyEverywhere(keyToTest);
+          setApiKey(keyToTest);
+          setKeyTestStatus(`Connected: ${reply.trim()}`);
+        } catch (err) {
+          setKeyTestStatus(`Error: ${err.message}`);
+        } finally {
+          setTestingKey(false);
+        }
+      };
+
+      // -----------------------------------------------------------------------
+      // SCRAP INVENTORY CRUD & STATS
+      // -----------------------------------------------------------------------
+      const stats = useMemo(() => {
+        let pieces = 0;
+        let sqIn = 0;
+        let bf = 0;
+        inventory.forEach((it) => {
+          const q = Number(it.qty) || 0;
+          const t = Number(it.thickness) || 0.75;
+          const w = Number(it.width) || 0;
+          const l = Number(it.length) || 0;
+          pieces += q;
+          sqIn += q * w * l;
+          bf += (q * t * w * l) / 144;
+        });
+        return { pieces, sqIn: Math.round(sqIn), bf: bf.toFixed(2) };
+      }, [inventory]);
+
+      const handleAddScrap = (e) => {
+        e.preventDefault();
+        if (width <= 0 || length <= 0 || qty <= 0) return;
+        const item = {
+          id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          species,
+          qty: Number(qty),
+          thickness: Number(thickness),
+          width: Number(width),
+          length: Number(length)
+        };
+        setInventory((prev) => [item, ...prev]);
+        notify(`Added ${qty}× ${species} (${width}"×${length}")`);
+      };
+
+      const updateQty = (id, delta) => {
+        setInventory((prev) =>
+          prev
+            .map((it) => (it.id === id ? { ...it, qty: Math.max(0, it.qty + delta) } : it))
+            .filter((it) => it.qty > 0)
+        );
+      };
+
+      const loadPreset = (key) => {
+        const p = SAMPLE_PRESETS[key];
+        if (!p) return;
+        setInventory(
+          p.items.map((it, i) => ({ ...it, id: `pre_${Date.now()}_${i}` }))
+        );
+        notify(`Loaded ${p.name}`);
+      };
+
+      // -----------------------------------------------------------------------
+      // AI PHOTO SCANNER (IPHONE REAR CAMERA / PHOTO LIBRARY)
+      // -----------------------------------------------------------------------
+      const handlePhotoUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (!apiKey) {
+          setShowSettings(true);
+          setScanError('Please enter and save your Gemini API key above to use the AI Photo Scanner.');
+          return;
+        }
+
+        setScanError('');
+        setScannedCandidates([]);
+        setIsScanningPhoto(true);
+
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const base64Data = reader.result.split(',')[1];
+            const mimeType = file.type || 'image/jpeg';
+
+            const prompt = `Analyze this workshop photo of scrap lumber offcuts. Identify every visible wood piece or stack.
+Estimate:
+1. Wood species (closest from: Pine, Cedar, African Padauk, Baltic Birch, Oak, Walnut, Maple, Plywood / MDF).
+2. Quantity of pieces.
+3. Thickness in inches (e.g. 0.25, 0.5, 0.75, 1.5, 3.5).
+4. Width in inches (estimate realistically based on standard dimensional lumber like 1.5", 2.5", 3.5", 5.5").
+5. Length in inches.`;
+
+            const schema = {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  species: { type: 'STRING' },
+                  qty: { type: 'INTEGER' },
+                  thickness: { type: 'NUMBER' },
+                  width: { type: 'NUMBER' },
+                  length: { type: 'NUMBER' }
+                },
+                required: ['species', 'qty', 'thickness', 'width', 'length']
+              }
+            };
+
+            const jsonStr = await callGemini({
+              apiKey,
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType, data: base64Data } }
+              ],
+              responseSchema: schema
+            });
+
+            const detected = JSON.parse(jsonStr);
+            if (!Array.isArray(detected) || detected.length === 0) {
+              throw new Error('No lumber offcuts detected in photo.');
+            }
+            setScannedCandidates(detected);
+          } catch (err) {
+            setScanError(err.message || 'Could not scan photo.');
+          } finally {
+            setIsScanningPhoto(false);
+            e.target.value = '';
+          }
+        };
+        reader.readAsDataURL(file);
+      };
+
+      const importScannedCandidates = () => {
+        const formatted = scannedCandidates.map((c, idx) => ({
+          id: `scan_${Date.now()}_${idx}`,
+          species: WOOD_SPECIES.includes(c.species) ? c.species : 'Pine',
+          qty: Math.max(1, Number(c.qty) || 1),
+          thickness: Number(c.thickness) || 0.75,
+          width: Number(c.width) || 3.5,
+          length: Number(c.length) || 12
+        }));
+        setInventory((prev) => [...formatted, ...prev]);
+        setScannedCandidates([]);
+        notify(`Imported ${formatted.length} scrap groups!`);
+      };
+
+      // -----------------------------------------------------------------------
+      // HANDS-FREE WORKBENCH VISION & VOICE ASSISTANT (iOS SAFARI OPTIMIZED)
+      // -----------------------------------------------------------------------
+      const startWorkbenchCamera = async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          streamRef.current = stream;
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+          setCameraActive(true);
+        } catch (err) {
+          notify('Camera permission denied or unavailable.');
+        }
+      };
+
+      const stopWorkbenchCamera = () => {
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((t) => t.stop());
+          streamRef.current = null;
+        }
+        setCameraActive(false);
+      };
+
+      useEffect(() => {
+        if (!workbenchOpen) stopWorkbenchCamera();
+      }, [workbenchOpen]);
+
+      const speakText = (text) => {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.rate = 1.05;
+          window.speechSynthesis.speak(utter);
+        }
+      };
+
+      const askWorkbenchAssistant = async (spokenOrTypedQuestion) => {
+        const question = (spokenOrTypedQuestion || benchPrompt || 'What scraps do you see on my bench and what profitable builds can I make with them?').trim();
+        if (!apiKey) {
+          setShowSettings(true);
+          notify('Add your Gemini API key first.');
+          return;
+        }
+
+        setBenchPrompt('');
+        setIsAnalyzingBench(true);
+        setBenchChat((prev) => [...prev.slice(-6), { role: 'user', text: question }]);
+
+        try {
+          const parts = [
+            {
+              text: `You are the JRG Custom Builds Master Shop Assistant in Pickerington, Ohio. The user has a FLEX 10" table saw, 12" miter saw, FLEX trim router, and Mecpow X5 Pro 33W diode laser. Answer concisely in 2-3 punchy spoken sentences with specific project ideas, dimensions, and sale prices for what you see or what they asked: "${question}"`
+            }
+          ];
+
+          // Capture live video frame if rear camera is running
+          if (cameraActive && videoRef.current && canvasRef.current && videoRef.current.videoWidth > 0) {
+            const v = videoRef.current;
+            const c = canvasRef.current;
+            c.width = 640;
+            c.height = Math.round((v.videoHeight / v.videoWidth) * 640);
+            c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+            const frameB64 = c.toDataURL('image/jpeg', 0.75).split(',')[1];
+            parts.push({ inlineData: { mimeType: 'image/jpeg', data: frameB64 } });
+          }
+
+          const reply = await callGemini({ apiKey, parts });
+          setBenchChat((prev) => [...prev.slice(-6), { role: 'ai', text: reply }]);
+          speakText(reply);
+        } catch (err) {
+          setBenchChat((prev) => [...prev.slice(-6), { role: 'ai', text: `Error: ${err.message}` }]);
+        } finally {
+          setIsAnalyzingBench(false);
+        }
+      };
+
+      const toggleVoiceDictation = () => {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+          notify('Voice recognition not supported in this browser—type below.');
+          return;
+        }
+        const rec = new SpeechRec();
+        rec.lang = 'en-US';
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+
+        rec.onstart = () => setIsListening(true);
+        rec.onend = () => setIsListening(false);
+        rec.onerror = () => setIsListening(false);
+        rec.onresult = (event) => {
+          const transcript = event.results?.[0]?.[0]?.transcript;
+          if (transcript) {
+            askWorkbenchAssistant(transcript);
+          }
+        };
+        rec.start();
+      };
+
+      // -----------------------------------------------------------------------
+      // PROJECT & PROFIT GENERATOR (GEMINI + OFFLINE FALLBACK)
+      // -----------------------------------------------------------------------
+      const generateProjects = async () => {
+        if (inventory.length === 0) {
+          setGenError('Add at least one scrap piece first.');
+          return;
+        }
+
+        setIsGenerating(true);
+        setGenError('');
+        setActiveTab('ideas');
+
+        // If no API key yet, provide immediate offline smart recommendations
+        if (!apiKey) {
+          setTimeout(() => {
+            setProjects(buildOfflineSmartIdeas(inventory));
+            setIsGenerating(false);
+            notify('Generated offline starter plans (add API key for full AI custom plans)');
+          }, 450);
+          return;
+        }
+
+        const invText = inventory
+          .map((it) => `- ${it.qty} pcs ${it.species}: ${it.thickness}" thick × ${it.width}" wide × ${it.length}" long`)
+          .join('\n');
+
+        const focusMap = {
+          all: 'Balanced variety of proven high-margin sellers.',
+          'zero-waste': 'Maximize usage of listed offcuts with under 10% waste.',
+          'quick-batch': 'Fast batchable builds under 45-60 mins each.',
+          'laser-hybrid': 'Must utilize the Mecpow X5 Pro 33W diode laser engraver for personalization, stars, inlays, or alignment jigs.',
+          seasonal: 'High-demand giftable & seasonal decor (interlocking pumpkins, patriotic flags, tiered trays).'
+        };
+
+        const prompt = `You are a master woodworking product designer for "JRG Custom Builds" in Pickerington, Ohio.
+Equipment: FLEX 10-inch table saw (1/8" kerf), 12-inch sliding compound miter saw, FLEX trim router, Mecpow X5 Pro 33W diode laser (600x600mm bed, LightBurn), propane torch, Zinsser SealCoat & polyurethane.
+Generate 4 distinct, realistic, high-profit woodworking projects that fit inside the EXACT scrap lumber inventory below. Ensure hourly profit rate is $20+/hr.
+
+FOCUS: ${focusMap[focusMode]}
+${customNote ? `SHOP NOTE: ${customNote}` : ''}
+
+SCRAP INVENTORY:
+${invText}`;
+
+        const schema = {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              category: { type: 'STRING' },
+              scrapMatchSummary: { type: 'STRING' },
+              wastePercent: { type: 'INTEGER' },
+              finishedDimensions: { type: 'STRING' },
+              suggestedPrice: { type: 'NUMBER' },
+              consumablesCost: { type: 'NUMBER' },
+              buildTimeMinutes: { type: 'INTEGER' },
+              hourlyProfitRate: { type: 'NUMBER' },
+              cutList: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    partName: { type: 'STRING' },
+                    qty: { type: 'INTEGER' },
+                    width: { type: 'NUMBER' },
+                    length: { type: 'NUMBER' },
+                    sourceScrap: { type: 'STRING' }
+                  },
+                  required: ['partName', 'qty', 'width', 'length', 'sourceScrap']
+                }
+              },
+              shopWorkflow: {
+                type: 'ARRAY',
+                items: { type: 'STRING' }
+              },
+              laserEnhancementTip: { type: 'STRING' },
+              cutLayout: {
+                type: 'OBJECT',
+                properties: {
+                  stockLabel: { type: 'STRING' },
+                  stockWidth: { type: 'NUMBER' },
+                  stockLength: { type: 'NUMBER' },
+                  parts: {
+                    type: 'ARRAY',
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        name: { type: 'STRING' },
+                        qty: { type: 'INTEGER' },
+                        width: { type: 'NUMBER' },
+                        length: { type: 'NUMBER' }
+                      },
+                      required: ['name', 'qty', 'width', 'length']
+                    }
+                  }
+                },
+                required: ['stockLabel', 'stockWidth', 'stockLength', 'parts']
+              }
+            },
+            required: [
+              'title',
+              'category',
+              'scrapMatchSummary',
+              'wastePercent',
+              'finishedDimensions',
+              'suggestedPrice',
+              'consumablesCost',
+              'buildTimeMinutes',
+              'hourlyProfitRate',
+              'cutList',
+              'shopWorkflow',
+              'laserEnhancementTip',
+              'cutLayout'
+            ]
+          }
+        };
+
+        try {
+          const rawJson = await callGemini({
+            apiKey,
+            parts: [{ text: prompt }],
+            responseSchema: schema
+          });
+          const parsed = JSON.parse(rawJson).map((p, i) => ({
+            ...p,
+            id: `proj_${Date.now()}_${i}`
+          }));
+          setProjects(parsed);
+          notify(`Generated ${parsed.length} custom builds!`);
+        } catch (err) {
+          setGenError(err.message || 'Generation failed.');
+        } finally {
+          setIsGenerating(false);
+        }
+      };
+
+      // -----------------------------------------------------------------------
+      // BUILD QUEUE & FB MARKETPLACE LISTING GENERATOR
+      // -----------------------------------------------------------------------
+      const toggleSaveBuild = (project) => {
+        const exists = savedBuilds.some((b) => b.title === project.title);
+        if (exists) {
+          setSavedBuilds((prev) => prev.filter((b) => b.title !== project.title));
+          notify('Removed from Build Queue');
+        } else {
+          setSavedBuilds((prev) => [
+            { ...project, status: 'To Cut', savedAt: new Date().toLocaleDateString() },
+            ...prev
+          ]);
+          notify('Added to JRG Build Queue!');
+        }
+      };
+
+      const cycleBuildStatus = (title) => {
+        setSavedBuilds((prev) =>
+          prev.map((b) => {
+            if (b.title !== title) return b;
+            const nextIdx = (QUEUE_STATUSES.indexOf(b.status || 'To Cut') + 1) % QUEUE_STATUSES.length;
+            return { ...b, status: QUEUE_STATUSES[nextIdx] };
+          })
+        );
+      };
+
+      const openListingModal = async (project) => {
+        setListingProject(project);
+        setCopiedListing(false);
+        setIsDraftingListing(true);
+
+        const fallbackDraft = `Handcrafted ${project.title} - $${project.suggestedPrice}\n\n• Built locally by JRG Custom Builds (Pickerington, OH)\n• Finished Dimensions: ${project.finishedDimensions}\n• Crafted from solid wood (${project.scrapMatchSummary}) & sealed for durability\n• Custom 33W laser engraving personalization available upon request!\n\nPorch pickup in Pickerington near Hill Rd / I-70. Cash or Venmo accepted. Message to claim!`;
+
+        if (!apiKey) {
+          setListingText(fallbackDraft);
+          setIsDraftingListing(false);
+          return;
+        }
+
+        try {
+          const prompt = `Write a high-converting Facebook Marketplace listing for "JRG Custom Builds" in Pickerington, Ohio.
+Item: ${project.title}
+Dimensions: ${project.finishedDimensions}
+Price: $${project.suggestedPrice}
+Wood/Details: ${project.scrapMatchSummary}. Custom 33W diode laser engraving personalization available.
+Include catchy title, clean bullet points, custom engraving callout, and Pickerington OH local pickup / Venmo/cash info. Ready to paste.`;
+
+          const draft = await callGemini({
+            apiKey,
+            parts: [{ text: prompt }]
+          });
+          setListingText(draft.trim());
+        } catch (err) {
+          setListingText(fallbackDraft);
+        } finally {
+          setIsDraftingListing(false);
+        }
+      };
+
+      const copyOrShareListing = async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(listingText);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = listingText;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          setCopiedListing(true);
+          notify('Copied listing to clipboard!');
+          setTimeout(() => setCopiedListing(false), 2500);
+        } catch (e) {
+          notify('Select text and tap Copy');
+        }
+      };
+
+      // -----------------------------------------------------------------------
+      // RENDER UI
+      // -----------------------------------------------------------------------
+      return (
+        <div className="min-h-screen bg-stone-950 text-stone-100">
+          {/* Toast Banner */}
+          {toast && (
+            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-amber-500 text-stone-950 font-extrabold text-xs px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 whitespace-nowrap">
+              <Icon name="check" className="w-4 h-4" />
+              <span>{toast}</span>
+            </div>
+          )}
+
+          {/* Top App Header */}
+          <header className="sticky top-0 z-30 bg-stone-900/95 backdrop-blur-md border-b border-stone-800">
+            <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center shrink-0 shadow-lg">
+                  <Icon name="hammer" className="w-5 h-5 text-stone-950" />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-base sm:text-lg font-extrabold tracking-tight truncate">
+                    Scrap-to-Profit Studio
+                  </h1>
+                  <p className="text-[11px] text-stone-400 truncate">JRG Custom Builds • Mobile Shop</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => setWorkbenchOpen(true)}
+                  className="h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition"
+                >
+                  <Icon name="video" className="w-4 h-4" />
+                  <span>Live Bench</span>
+                </button>
+
+                <button
+                  onClick={() => setShowSettings((s) => !s)}
+                  className={`h-10 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition ${
+                    apiKey
+                      ? 'bg-stone-800 border-stone-700 text-amber-400'
+                      : 'bg-amber-500/20 border-amber-500 text-amber-300 animate-pulse'
+                  }`}
+                  aria-label="API Key Settings"
+                >
+                  <Icon name="key" className="w-4 h-4" />
+                  <span className="hidden sm:inline">{apiKey ? 'API Key' : 'Set Key'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Collapsible API Key Drawer */}
+            {showSettings && (
+              <div className="bg-stone-900 border-b border-stone-800 px-4 py-3.5">
+                <div className="max-w-5xl mx-auto space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-amber-400">
+                      Google Gemini API Key (Saved Locally on iPhone)
+                    </span>
+                    <button
+                      onClick={() => setShowSettings(false)}
+                      className="text-stone-400 hover:text-stone-200 p-1"
+                    >
+                      <Icon name="x" className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleSaveApiKey} className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="password"
+                      value={keyInput}
+                      onChange={(e) => setKeyInput(e.target.value)}
+                      placeholder="Paste AIzaSy... Gemini API key here"
+                      className="flex-1 h-11 bg-stone-950 border border-stone-700 rounded-xl px-3.5 text-sm text-stone-100 focus:outline-none focus:border-amber-500"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="submit"
+                        className="flex-1 sm:flex-none h-11 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold text-xs"
+                      >
+                        Save Key
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleTestApiKey}
+                        disabled={testingKey}
+                        className="flex-1 sm:flex-none h-11 px-4 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-200 font-bold text-xs"
+                      >
+                        {testingKey ? 'Testing...' : 'Test Key'}
+                      </button>
+                    </div>
+                  </form>
+
+                  {keyTestStatus && (
+                    <p className={`text-xs font-medium ${keyTestStatus.startsWith('Error') ? 'text-red-400' : 'text-emerald-400'}`}>
+                      {keyTestStatus}
+                    </p>
+                  )}
+                  <p className="text-[11px] text-stone-400">
+                    Tip: You can also bookmark <code className="text-amber-300">?key=YOUR_KEY</code> once to auto-save it into your iPhone Home Screen Web App.
+                  </p>
+                </div>
+              </div>
+            )}
+          </header>
+
+          {/* Main Workspace Container */}
+          <main className="max-w-5xl mx-auto px-4 pt-4 space-y-5">
+            {/* TAB 1: SCRAP PILE INVENTORY */}
+            {activeTab === 'scrap' && (
+              <div className="space-y-4">
+                {/* Summary Bar & Presets */}
+                <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 shadow-lg">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                      Scrap Bin Totals
+                    </span>
+                    <div className="flex gap-1.5">
+                      <button
+                        onClick={() => loadPreset('flagOffcuts')}
+                        className="h-8 px-2.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[11px] font-semibold text-stone-200 border border-stone-700"
+                      >
+                        + Flag Drops
+                      </button>
+                      <button
+                        onClick={() => loadPreset('cedarHardwood')}
+                        className="h-8 px-2.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-[11px] font-semibold text-stone-200 border border-stone-700"
+                      >
+                        + Cedar Mix
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5 text-center">
+                      <div className="text-lg font-extrabold text-stone-100">{stats.pieces}</div>
+                      <div className="text-[11px] text-stone-400">Pieces</div>
+                    </div>
+                    <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5 text-center">
+                      <div className="text-lg font-extrabold text-amber-400">{stats.bf}</div>
+                      <div className="text-[11px] text-stone-400">Board Ft</div>
+                    </div>
+                    <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5 text-center">
+                      <div className="text-lg font-extrabold text-emerald-400">{stats.sqIn}</div>
+                      <div className="text-[11px] text-stone-400">Sq Inches</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* iPhone Rear Camera AI Scrap Scanner */}
+                <div className="bg-stone-900 border border-dashed border-amber-500/40 rounded-2xl p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-bold text-stone-100 flex items-center gap-1.5">
+                        <Icon name="camera" className="w-4 h-4 text-amber-400" />
+                        <span>Snap Scrap Pile (AI Vision)</span>
+                      </h2>
+                      <p className="text-xs text-stone-400 mt-0.5">
+                        Take a photo of your offcut bin to auto-log species & sizes
+                      </p>
+                    </div>
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                    <button
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isScanningPhoto}
+                      className="h-11 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-stone-950 font-extrabold text-xs flex items-center gap-1.5 shrink-0 shadow-md"
+                    >
+                      {isScanningPhoto ? (
+                        <>
+                          <Icon name="refresh" className="w-4 h-4 animate-spin" />
+                          <span>Scanning...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Icon name="camera" className="w-4 h-4" />
+                          <span>Scan Pile</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {scanError && <p className="text-xs text-red-400 mt-2">{scanError}</p>}
+
+                  {scannedCandidates.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-stone-800 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-emerald-400">
+                          Detected {scannedCandidates.length} Scrap Groups:
+                        </span>
+                        <button
+                          onClick={importScannedCandidates}
+                          className="h-8 px-3 rounded-lg bg-emerald-600 text-white font-bold text-xs"
+                        >
+                          + Add All to Bin
+                        </button>
+                      </div>
+                      {scannedCandidates.map((c, idx) => (
+                        <div key={idx} className="text-xs bg-stone-950 px-3 py-2 rounded-lg text-stone-300 border border-stone-800">
+                          <strong>{c.qty}×</strong> {c.species} ({c.thickness}" × {c.width}" × {c.length}")
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Quick-Add Scrap Form */}
+                <form onSubmit={handleAddScrap} className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-3 shadow-lg">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-stone-400">
+                    Add Offcut Manually
+                  </h2>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">Species</label>
+                      <select
+                        value={species}
+                        onChange={(e) => setSpecies(e.target.value)}
+                        className="w-full h-11 bg-stone-950 border border-stone-700 rounded-xl px-3 text-sm text-stone-100"
+                      >
+                        {WOOD_SPECIES.map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">Thickness</label>
+                      <select
+                        value={thickness}
+                        onChange={(e) => setThickness(Number(e.target.value))}
+                        className="w-full h-11 bg-stone-950 border border-stone-700 rounded-xl px-3 text-sm text-stone-100"
+                      >
+                        {THICKNESS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">Qty</label>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min="1"
+                        max="500"
+                        value={qty}
+                        onChange={(e) => setQty(e.target.value)}
+                        className="w-full h-11 bg-stone-950 border border-stone-700 rounded-xl px-3 text-sm text-stone-100"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">Width (in)</label>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.125"
+                        min="0.25"
+                        max="60"
+                        value={width}
+                        onChange={(e) => setWidth(e.target.value)}
+                        className="w-full h-11 bg-stone-950 border border-stone-700 rounded-xl px-3 text-sm text-stone-100"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-stone-400 mb-1">Length (in)</label>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.25"
+                        min="1"
+                        max="144"
+                        value={length}
+                        onChange={(e) => setLength(e.target.value)}
+                        className="w-full h-11 bg-stone-950 border border-stone-700 rounded-xl px-3 text-sm text-stone-100"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full h-11 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-amber-400 font-extrabold text-sm flex items-center justify-center gap-2 active:scale-[0.99]"
+                  >
+                    <Icon name="plus" className="w-4 h-4" />
+                    <span>Add Scrap Piece</span>
+                  </button>
+                </form>
+
+                {/* Active Scrap Inventory List */}
+                <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-2.5 shadow-lg">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-stone-400">
+                      Logged Scraps ({inventory.length})
+                    </h2>
+                    {inventory.length > 0 && (
+                      <button
+                        onClick={() => setInventory([])}
+                        className="text-xs text-stone-500 hover:text-red-400 py-1 px-2"
+                      >
+                        Clear All
+                      </button>
+                    )}
+                  </div>
+
+                  {inventory.length === 0 ? (
+                    <p className="text-xs text-stone-500 text-center py-6">
+                      No scraps logged yet. Add pieces above or tap a preset.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {inventory.map((it) => (
+                        <div
+                          key={it.id}
+                          className="bg-stone-950 border border-stone-800 rounded-xl p-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-sm text-stone-100 truncate">{it.species}</div>
+                            <div className="text-xs font-mono text-amber-400 mt-0.5">
+                              {it.thickness}" T × {it.width}" W × {it.length}" L
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              onClick={() => updateQty(it.id, -1)}
+                              className="w-9 h-9 rounded-lg bg-stone-900 border border-stone-700 font-bold text-base"
+                            >
+                              -
+                            </button>
+                            <span className="w-7 text-center font-mono font-extrabold text-sm text-amber-400">
+                              {it.qty}
+                            </span>
+                            <button
+                              onClick={() => updateQty(it.id, 1)}
+                              className="w-9 h-9 rounded-lg bg-stone-900 border border-stone-700 font-bold text-base"
+                            >
+                              +
+                            </button>
+                            <button
+                              onClick={() => setInventory((p) => p.filter((x) => x.id !== it.id))}
+                              className="w-9 h-9 ml-1 rounded-lg bg-stone-900 border border-stone-800 text-stone-400 hover:text-red-400 flex items-center justify-center"
+                            >
+                              <Icon name="trash" className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Big CTA to Generate Ideas */}
+                  <button
+                    onClick={generateProjects}
+                    disabled={isGenerating || inventory.length === 0}
+                    className="w-full h-12 mt-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-50 text-stone-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg active:scale-[0.99]"
+                  >
+                    <Icon name="sparkles" className="w-4 h-4" />
+                    <span>Turn These Scraps Into Project Ideas</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: PROJECT IDEAS & CUT OPTIMIZER */}
+            {activeTab === 'ideas' && (
+              <div className="space-y-4">
+                <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-3 shadow-lg">
+                  <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                    {FOCUS_MODES.map((m) => (
+                      <button
+                        key={m.id}
+                        onClick={() => setFocusMode(m.id)}
+                        className={`h-9 px-3 rounded-xl text-xs font-bold border flex items-center gap-1.5 whitespace-nowrap shrink-0 transition ${
+                          focusMode === m.id
+                            ? 'bg-amber-500/20 border-amber-500 text-amber-300'
+                            : 'bg-stone-950 border-stone-800 text-stone-400'
+                        }`}
+                      >
+                        <Icon name={m.icon} className="w-3.5 h-3.5" />
+                        <span>{m.label}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={customNote}
+                      onChange={(e) => setCustomNote(e.target.value)}
+                      placeholder="Optional note (e.g., 'Need Father's Day gift ideas' or 'Use 33W laser')..."
+                      className="flex-1 h-11 bg-stone-950 border border-stone-700 rounded-xl px-3.5 text-sm text-stone-100 placeholder-stone-500"
+                    />
+                    <button
+                      onClick={generateProjects}
+                      disabled={isGenerating}
+                      className="h-11 px-5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-stone-950 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shrink-0 active:scale-95"
+                    >
+                      {isGenerating ? (
+                        <>
+                          <Icon name="refresh" className="w-4 h-4 animate-spin" />
+                          <span>Generating...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Icon name="sparkles" className="w-4 h-4" />
+                          <span>Generate Plans</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {genError && <p className="text-xs text-red-400">{genError}</p>}
+                </div>
+
+                {projects.length === 0 && !isGenerating && (
+                  <div className="bg-stone-900/60 border border-stone-800 rounded-2xl p-8 text-center space-y-2">
+                    <p className="text-sm font-bold text-stone-200">No Plans Generated Yet</p>
+                    <p className="text-xs text-stone-400">
+                      Tap "Generate Plans" above to turn your {stats.pieces} logged scrap pieces into profitable builds.
+                    </p>
+                  </div>
+                )}
+
+                {projects.map((proj) => {
+                  const isSaved = savedBuilds.some((b) => b.title === proj.title);
+                  const netProfit = Math.max(0, Number(proj.suggestedPrice || 0) - Number(proj.consumablesCost || 0));
+
+                  return (
+                    <article key={proj.id || proj.title} className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-3 shadow-lg">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                              {proj.category}
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                              ~{proj.wastePercent}% Waste
+                            </span>
+                          </div>
+                          <h3 className="text-base sm:text-lg font-extrabold text-stone-100">{proj.title}</h3>
+                          <p className="text-xs text-stone-400 mt-0.5">{proj.finishedDimensions} • {proj.scrapMatchSummary}</p>
+                        </div>
+
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => toggleSaveBuild(proj)}
+                            className={`h-9 px-3 rounded-xl text-xs font-bold border flex items-center gap-1.5 ${
+                              isSaved
+                                ? 'bg-amber-500 text-stone-950 border-amber-400'
+                                : 'bg-stone-950 border-stone-700 text-stone-200'
+                            }`}
+                          >
+                            <Icon name="bookmark" className="w-3.5 h-3.5" />
+                            <span>{isSaved ? 'Saved' : 'Queue'}</span>
+                          </button>
+
+                          <button
+                            onClick={() => openListingModal(proj)}
+                            className="h-9 px-3 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1.5"
+                          >
+                            <Icon name="share" className="w-3.5 h-3.5" />
+                            <span>FB Post</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Financials Grid */}
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5">
+                          <div className="text-[10px] text-stone-400">Sale Price</div>
+                          <div className="text-base font-extrabold text-emerald-400">${proj.suggestedPrice}</div>
+                          <div className="text-[10px] text-stone-500">Net ${netProfit}</div>
+                        </div>
+                        <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5">
+                          <div className="text-[10px] text-stone-400">Shop Time</div>
+                          <div className="text-base font-extrabold text-stone-100">{proj.buildTimeMinutes}m</div>
+                          <div className="text-[10px] text-stone-500">Batchable</div>
+                        </div>
+                        <div className="bg-stone-950 border border-stone-800 rounded-xl p-2.5">
+                          <div className="text-[10px] text-stone-400">Hourly Rate</div>
+                          <div className="text-base font-extrabold text-amber-400">${proj.hourlyProfitRate}/hr</div>
+                          <div className="text-[10px] text-emerald-400">{proj.hourlyProfitRate >= 20 ? '$20+ Target' : 'Quick Flip'}</div>
+                        </div>
+                      </div>
+
+                      {/* 2D Cut Nesting Diagram */}
+                      {proj.cutLayout && <CutLayoutDiagram cutLayout={proj.cutLayout} />}
+
+                      {/* Cut List */}
+                      <div className="overflow-x-auto rounded-xl border border-stone-800">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-stone-950 text-stone-400 border-b border-stone-800">
+                            <tr>
+                              <th className="py-2 px-2.5">Part</th>
+                              <th className="py-2 px-2">Qty</th>
+                              <th className="py-2 px-2">W × L</th>
+                              <th className="py-2 px-2.5">Scrap</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-stone-800/80 bg-stone-950/40">
+                            {proj.cutList?.map((c, idx) => (
+                              <tr key={idx}>
+                                <td className="py-2 px-2.5 font-semibold text-stone-200">{c.partName}</td>
+                                <td className="py-2 px-2 font-mono text-amber-400">{c.qty}</td>
+                                <td className="py-2 px-2 font-mono text-stone-300">{c.width}"×{c.length}"</td>
+                                <td className="py-2 px-2.5 text-stone-400">{c.sourceScrap}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Steps & 33W Laser Tip */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        <div className="bg-stone-950 border border-stone-800 rounded-xl p-3">
+                          <h4 className="text-xs font-bold text-stone-200 mb-1">Shop Build Steps</h4>
+                          <ol className="list-decimal list-inside space-y-1 text-xs text-stone-300">
+                            {proj.shopWorkflow?.map((st, idx) => (
+                              <li key={idx}>{st}</li>
+                            ))}
+                          </ol>
+                        </div>
+                        <div className="bg-amber-950/20 border border-amber-500/30 rounded-xl p-3">
+                          <h4 className="text-xs font-bold text-amber-300 mb-1 flex items-center gap-1">
+                            <Icon name="zap" className="w-3.5 h-3.5" />
+                            <span>33W Mecpow Laser & Jig Upgrade</span>
+                          </h4>
+                          <p className="text-xs text-stone-300 leading-relaxed">{proj.laserEnhancementTip}</p>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* TAB 3: SAVED SHOP BUILD QUEUE */}
+            {activeTab === 'queue' && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                    JRG Shop Build Queue ({savedBuilds.length})
+                  </h2>
+                </div>
+
+                {savedBuilds.length === 0 ? (
+                  <div className="bg-stone-900 border border-stone-800 rounded-2xl p-8 text-center space-y-2">
+                    <p className="text-sm font-bold text-stone-200">Build Queue is Empty</p>
+                    <p className="text-xs text-stone-400">
+                      Tap "Queue" on any generated project idea to track cuts, glue-ups, and Facebook Marketplace listings.
+                    </p>
+                  </div>
+                ) : (
+                  savedBuilds.map((item) => (
+                    <div key={item.title} className="bg-stone-900 border border-stone-800 rounded-2xl p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="text-base font-extrabold text-stone-100">{item.title}</h3>
+                          <p className="text-xs text-stone-400">{item.finishedDimensions} • ${item.suggestedPrice}</p>
+                        </div>
+                        <button
+                          onClick={() => toggleSaveBuild(item)}
+                          className="p-2 rounded-lg bg-stone-950 border border-stone-800 text-stone-400 hover:text-red-400"
+                        >
+                          <Icon name="trash" className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-800">
+                        <button
+                          onClick={() => cycleBuildStatus(item.title)}
+                          className="h-9 px-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-extrabold"
+                        >
+                          Status: {item.status || 'To Cut'} (Tap to Advance)
+                        </button>
+
+                        <button
+                          onClick={() => openListingModal(item)}
+                          className="h-9 px-3 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5"
+                        >
+                          <Icon name="share" className="w-3.5 h-3.5" />
+                          <span>FB Marketplace Post</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </main>
+
+          {/* BOTTOM IPHONE NAVIGATION BAR */}
+          <nav className="fixed bottom-0 inset-x-0 z-30 bg-stone-900/95 backdrop-blur-md border-t border-stone-800 safe-bottom">
+            <div className="max-w-5xl mx-auto px-4 pt-2 grid grid-cols-3 gap-2">
+              <button
+                onClick={() => setActiveTab('scrap')}
+                className={`h-11 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition ${
+                  activeTab === 'scrap'
+                    ? 'bg-amber-500 text-stone-950'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                <Icon name="package" className="w-4 h-4" />
+                <span>Scrap Bin ({stats.pieces})</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('ideas')}
+                className={`h-11 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition ${
+                  activeTab === 'ideas'
+                    ? 'bg-amber-500 text-stone-950'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                <Icon name="sparkles" className="w-4 h-4" />
+                <span>Ideas ({projects.length})</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('queue')}
+                className={`h-11 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 transition ${
+                  activeTab === 'queue'
+                    ? 'bg-amber-500 text-stone-950'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                <Icon name="bookmark" className="w-4 h-4" />
+                <span>Queue ({savedBuilds.length})</span>
+              </button>
+            </div>
+          </nav>
+
+          {/* ================================================================= */}
+          {/* MODAL 1: HANDS-FREE LIVE WORKBENCH VISION & VOICE ASSISTANT       */}
+          {/* ================================================================= */}
+          {workbenchOpen && (
+            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-stone-900 border border-stone-700 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+                <div className="px-4 py-3 bg-stone-950 border-b border-stone-800 flex items-center justify-between">
+                  <span className="font-extrabold text-sm text-stone-100 flex items-center gap-2">
+                    <Icon name="video" className="w-4 h-4 text-emerald-400" />
+                    <span>Live Workbench Show & Tell</span>
+                  </span>
+                  <button
+                    onClick={() => setWorkbenchOpen(false)}
+                    className="p-1.5 rounded-lg bg-stone-800 text-stone-300"
+                  >
+                    <Icon name="x" className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="p-4 space-y-3">
+                  <div className="relative aspect-video bg-stone-950 rounded-xl overflow-hidden border border-stone-800 flex items-center justify-center">
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className={`w-full h-full object-cover ${cameraActive ? 'block' : 'hidden'}`}
+                    />
+                    <canvas ref={canvasRef} className="hidden" />
+                    {!cameraActive && (
+                      <button
+                        onClick={startWorkbenchCamera}
+                        className="h-11 px-4 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center gap-2"
+                      >
+                        <Icon name="camera" className="w-4 h-4" />
+                        <span>Enable Rear Camera</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Conversation Log */}
+                  <div className="bg-stone-950 border border-stone-800 rounded-xl p-3 h-36 overflow-y-auto space-y-2">
+                    {benchChat.length === 0 ? (
+                      <p className="text-xs text-stone-500">
+                        Point your iPhone camera at your scrap pile, then tap Speak or Analyze Bench!
+                      </p>
+                    ) : (
+                      benchChat.map((m, i) => (
+                        <div key={i} className="text-xs leading-relaxed">
+                          <span className={`font-bold ${m.role === 'ai' ? 'text-amber-400' : 'text-emerald-400'}`}>
+                            {m.role === 'ai' ? 'Shop AI: ' : 'You: '}
+                          </span>
+                          <span className="text-stone-200">{m.text}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {/* Voice & Quick Trigger Controls */}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={toggleVoiceDictation}
+                      disabled={isAnalyzingBench}
+                      className={`h-11 px-3.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0 ${
+                        isListening
+                          ? 'bg-red-600 text-white animate-pulse'
+                          : 'bg-stone-800 border border-stone-700 text-stone-100'
+                      }`}
+                    >
+                      <Icon name="mic" className="w-4 h-4" />
+                      <span>{isListening ? 'Listening...' : 'Speak'}</span>
+                    </button>
+
+                    <button
+                      onClick={() => askWorkbenchAssistant()}
+                      disabled={isAnalyzingBench}
+                      className="flex-1 h-11 px-4 rounded-xl bg-amber-500 text-stone-950 font-extrabold text-xs flex items-center justify-center gap-1.5"
+                    >
+                      {isAnalyzingBench ? (
+                        <>
+                          <Icon name="refresh" className="w-4 h-4 animate-spin" />
+                          <span>Analyzing...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Icon name="sparkles" className="w-4 h-4" />
+                          <span>Analyze What I'm Showing</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================= */}
+          {/* MODAL 2: FACEBOOK MARKETPLACE LISTING GENERATOR                   */}
+          {/* ================================================================= */}
+          {listingProject && (
+            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-stone-900 border border-stone-700 rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+                <div className="px-4 py-3 bg-stone-950 border-b border-stone-800 flex items-center justify-between">
+                  <span className="font-extrabold text-sm text-stone-100">
+                    FB Marketplace Listing Draft
+                  </span>
+                  <button
+                    onClick={() => setListingProject(null)}
+                    className="p-1.5 rounded-lg bg-stone-800 text-stone-300"
+                  >
+                    <Icon name="x" className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="p-4 space-y-3">
+                  {isDraftingListing ? (
+                    <div className="py-10 text-center text-xs text-stone-400">
+                      Drafting JRG Custom Builds listing...
+                    </div>
+                  ) : (
+                    <>
+                      <textarea
+                        rows={9}
+                        value={listingText}
+                        onChange={(e) => setListingText(e.target.value)}
+                        className="w-full bg-stone-950 border border-stone-800 rounded-xl p-3 text-xs sm:text-sm text-stone-200 leading-relaxed"
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          onClick={() => setListingProject(null)}
+                          className="h-10 px-4 rounded-xl bg-stone-800 text-xs font-bold text-stone-300"
+                        >
+                          Close
+                        </button>
+                        <button
+                          onClick={copyOrShareListing}
+                          className="h-10 px-4 rounded-xl bg-amber-500 text-stone-950 text-xs font-extrabold flex items-center gap-1.5"
+                        >
+                          <Icon name={copiedListing ? 'check' : 'copy'} className="w-4 h-4" />
+                          <span>{copiedListing ? 'Copied!' : 'Copy Listing'}</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
